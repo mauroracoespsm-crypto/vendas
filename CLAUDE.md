@@ -31,6 +31,10 @@ tests/                Testes Playwright (Python). mock_sb.py simula o Supabase; 
 assets/Entregas.html  Fonte das logos (base64) usadas no build
 ```
 
+No topo do build.py ficam códigos opcionais (vazios = desligado): `GOOGLE_VERIFY` (Search Console, tag HTML) e
+`GA4_ID`/`GADS_ID`/`META_PIXEL_ID`/`CLARITY_ID` (só carregam após a 1ª interação do cliente). O build tira os comentários
+de código do index.html publicado (eles continuam no src.html). `sitemap.xml` e `robots.txt` ficam na raiz.
+
 Para gerar: `python3 online/build.py` → escreve `index.html` na raiz (o build tem asserts; se um patch não casar, falha).
 Sempre edite `src.html` e/ou `build.py`, nunca o `index.html` direto. Publicar = merge na branch main (GitHub Pages).
 
