@@ -273,6 +273,7 @@ input.bad,textarea.bad{border-color:var(--red);box-shadow:0 0 0 2px #a4263522}
 @media(max-width:640px){.vrow{grid-template-columns:1fr 1fr}.vrow .vean{grid-column:1/-1}.vrow button{grid-column:1/-1;justify-self:end}}
 .photo{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}
 .photo .thumb{width:96px;height:96px}
+.urlrow{display:flex;gap:.4rem;margin-top:.6rem}.urlrow input{flex:1;min-width:0;margin:0}.urlrow button{flex:none}
 details.folder{background:white;border:1px solid var(--line);border-radius:.85rem;margin-top:.7rem;overflow:hidden}
 details.folder>summary{display:flex;align-items:center;gap:.9rem;padding:.8rem 1rem;list-style:none}
 details.folder>summary::-webkit-details-marker{display:none}
@@ -1385,7 +1386,9 @@ details.hist li{font-size:.86rem}details.hist li small{display:block;color:var(-
             <div style="display:grid;gap:.4rem"><button type="button" id="pFotoBtn" data-ic="image">Escolher foto</button><button type="button" id="pFotoDel" class="ghost mini" hidden>Remover foto</button></div>
             <input id="pFoto" type="file" accept="image/*" hidden>
           </div>
-          <p class="hint">Sem foto, aparece o ícone da categoria.</p>
+          <div class="urlrow"><input id="pUrl" type="url" inputmode="url" placeholder="Ou cole o link da imagem (https://...)" aria-label="Link da imagem"><button type="button" id="pUrlBtn" data-ic="link">Usar link</button></div>
+          <p class="hint" id="pUrlMsg" hidden></p>
+          <p class="hint">Sem foto, aparece o ícone da categoria. A margem branca em volta é cortada sozinha.</p>
         </fieldset>
       </div>
       <fieldset class="part" style="margin-top:1rem" id="varsPart">
@@ -1474,6 +1477,7 @@ const ICONS = {
   down:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', up:'<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>',
   eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeoff:'<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3 3.9M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/>',
+  link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
   repeat:'<path d="M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4"/>',
   chat:'<path d="M4.5 19.5l1.2-3.6A8 8 0 1 1 8.4 18.6z"/><path d="M9.3 8.6c-.4 2.6 2.8 6 5.6 5.7l.7-1.4-1.6-.9-.8.7c-1-.4-2-1.4-2.4-2.4l.7-.8-.9-1.6z"/>',
@@ -3432,7 +3436,7 @@ function openProd(p) {
   editing = p || null;
   $('prodTitle').textContent = p ? 'Editar produto' : 'Novo produto';
   $('pNome').value = p?.name || ''; $('pDesc').value = p?.desc || ''; $('pCat').value = p?.cat || 'racoes'; $('pPet').value = p?.pet || 'cao'; $('pFrete').value = p?.frete || 'auto'; $('pDose').value = p?.dose || ''; $('pAtivo').checked = p ? p.active : true;
-  editImg = p?.img || ''; showThumb();
+  editImg = p?.img || ''; showThumb(); $('pUrl').value = ''; $('pUrlMsg').hidden = true;
   const sizes = (p?.vars || []).filter(x => !x.granel), g = p?.vars?.find(x => x.granel) || null;
   $('vrows').innerHTML = (sizes.length ? sizes : [{label:'', price:'', stock:null, bf:null}]).map(vrowHTML).join('');
   $('pGranel').checked = !!g;
@@ -3467,22 +3471,41 @@ function trimBox(img) {
   if (x1 < 0 || (x1 - x0) * (y1 - y0) < w * h * .02) return {x:0, y:0, w:W, h:H};
   return {x:Math.max(0, Math.floor(x0 / k)), y:Math.max(0, Math.floor(y0 / k)), w:Math.min(W, Math.ceil((x1 - x0 + 1) / k)), h:Math.min(H, Math.ceil((y1 - y0 + 1) / k))};
 }
+/* corta a margem branca/transparente em volta da embalagem e deixa a foto quadrada, para o produto aparecer grande no cartão */
+function fotoPronta(img) {
+  const t = trimBox(img), side = Math.round(Math.max(t.w, t.h) * 1.1);
+  const max = 500, s = Math.min(1, max / side);
+  const cv = document.createElement('canvas'); cv.width = cv.height = Math.round(side * s);
+  const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+  cx.drawImage(img, t.x, t.y, t.w, t.h, Math.round((side - t.w) / 2 * s), Math.round((side - t.h) / 2 * s), Math.round(t.w * s), Math.round(t.h * s));
+  let out = cv.toDataURL('image/webp', .8); if (!out.startsWith('data:image/webp')) out = cv.toDataURL('image/jpeg', .82); /* WebP é bem menor; navegador antigo cai no JPEG */
+  return out;
+}
 $('pFoto').addEventListener('change', e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   const img = new Image(), url = URL.createObjectURL(f);
-  img.onload = () => {
-    /* corta a margem branca/transparente em volta da embalagem e deixa a foto quadrada, para o produto aparecer grande no cartão */
-    const t = trimBox(img), side = Math.round(Math.max(t.w, t.h) * 1.1);
-    const max = 500, s = Math.min(1, max / side);
-    const cv = document.createElement('canvas'); cv.width = cv.height = Math.round(side * s);
-    const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
-    cx.drawImage(img, t.x, t.y, t.w, t.h, Math.round((side - t.w) / 2 * s), Math.round((side - t.h) / 2 * s), Math.round(t.w * s), Math.round(t.h * s));
-    editImg = cv.toDataURL('image/webp', .8); if (!editImg.startsWith('data:image/webp')) editImg = cv.toDataURL('image/jpeg', .82); /* WebP é bem menor; navegador antigo cai no JPEG */
-    URL.revokeObjectURL(url); showThumb();
-  };
+  img.onload = () => { editImg = fotoPronta(img); URL.revokeObjectURL(url); $('pUrlMsg').hidden = true; showThumb(); };
   img.onerror = () => feedback('Não consegui abrir essa imagem.', true);
   img.src = url;
 });
+/* foto por link: tenta baixar (direto ou pelo wsrv.nl, que libera imagens de outros sites) para cortar e guardar na loja; se não der, usa o link como está */
+const loadImg = (src, cors) => new Promise((ok, no) => { const i = new Image(); if (cors) i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = no; i.src = src; });
+async function fotoPorLink() {
+  const raw = $('pUrl').value.trim(), msg = $('pUrlMsg'), btn = $('pUrlBtn');
+  if (!/^https?:\/\/\S+$/i.test(raw)) { msg.textContent = 'Cole um link que comece com http:// ou https://'; msg.hidden = false; return; }
+  btn.disabled = true; msg.hidden = false; msg.textContent = 'Carregando a imagem...';
+  try {
+    for (const src of [raw, 'https://wsrv.nl/?url=' + encodeURIComponent(raw.replace(/^https?:\/\//i, ''))]) {
+      try { const img = await loadImg(src, true); editImg = fotoPronta(img); msg.textContent = 'Pronto! A foto foi copiada para a loja e a margem branca foi cortada.'; $('pUrl').value = ''; showThumb(); return; } catch {}
+    }
+    await loadImg(raw, false);
+    editImg = raw; showThumb(); $('pUrl').value = '';
+    msg.textContent = 'Esse site não deixa copiar a foto, então vou usar o link direto (sem cortar a margem). Se o site apagar a foto, ela some da loja.';
+  } catch { msg.textContent = 'Não consegui abrir esse link. Confira se ele termina em .jpg, .png ou .webp e abre só a imagem.'; }
+  finally { btn.disabled = false; }
+}
+$('pUrlBtn').addEventListener('click', fotoPorLink);
+$('pUrl').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fotoPorLink(); } });
 $('prodForm').addEventListener('submit', e => {
   e.preventDefault();
   const errs = [];
