@@ -527,6 +527,8 @@ rep('<body>', '<body>\n<div id="bootMsg" aria-live="polite"><span class="bspin">
 i = t.rindex('</style>')
 t = t[:i] + """
 #bootMsg{display:none}
+/* enquanto a loja carrega, o conteúdo fica fora da tela: assim nada 'pula' quando as faixas e os produtos chegam (CLS) */
+body.booting>main,body.booting>footer{display:none}
 body.booting #bootMsg{display:flex;position:fixed;inset:0;z-index:100;align-items:center;justify-content:center;gap:.7rem;background:rgba(244,246,251,.92);font-weight:700;color:var(--blue)}
 .bspin{width:22px;height:22px;border-radius:50%;border:3px solid #c9cff5;border-top-color:var(--blue);animation:bspin .8s linear infinite}
 @keyframes bspin{to{transform:rotate(360deg)}}
@@ -705,5 +707,7 @@ rep("""  if (!ok) { await sb.auth.signOut(); admOk = false; return lkFail('Este 
 s=open(os.path.join(ROOT, 'assets', 'Entregas.html'),encoding='utf-8').read()
 imgs=re.findall(r'data:image/png;base64,([A-Za-z0-9+/=]+)',s)
 t=t.replace('%%LOGOIMG%%','<img src="data:image/png;base64,'+imgs[1]+'" alt="">').replace('%%FAV%%',imgs[0]).replace('%%LOGO%%',imgs[1])
+# a página já nasce em modo 'carregando' (antes até do JavaScript rodar), para não mostrar a vitrine vazia e depois empurrá-la
+rep('<body>\n<div id="bootMsg"', '<body class="booting">\n<div id="bootMsg"')
 open(OUT, 'w', encoding='utf-8').write(t)
 print('ok', len(t))
