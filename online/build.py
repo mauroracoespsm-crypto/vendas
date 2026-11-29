@@ -23,11 +23,15 @@ SB_KEY = 'sb_publishable_nfrKVSYJD-rK8gltOxMVDA_wS-Nh5-Y'
 
 # ---------- SEO e prévia de link (WhatsApp, Google, redes) ----------
 SITE = 'https://mauroracoespsm-crypto.github.io/vendas/'
-TITLE = 'Mauro Rações · Pet shop em Campina Grande'
-DESC = 'Pet shop em Campina Grande: ração (também a granel), petiscos, remédios e acessórios para cães, gatos, pássaros e peixes. Peça pelo site e receba em casa.'
+TITLE = 'Mauro Rações · Pet shop e ração em Campina Grande - PB'
+DESC = 'Pet shop em Campina Grande (PB): ração para cachorro e gato (também a granel), petiscos, remédios e acessórios. Peça pelo site e receba em casa.'
+# Código do Google Search Console (método "Tag HTML"). Deixe vazio até o dono mandar o código.
+GOOGLE_VERIFY = ''
 SCHEMA = ('{"@context":"https://schema.org","@type":"PetStore","name":"Mauro Rações","url":"' + SITE + '","image":"' + SITE + 'og.png",'
   '"telephone":"+55 83 98875-4689","address":{"@type":"PostalAddress","streetAddress":"Rua Augusto Borborema, 162 - Liberdade",'
-  '"addressLocality":"Campina Grande","addressRegion":"PB","addressCountry":"BR"},"openingHoursSpecification":['
+  '"addressLocality":"Campina Grande","addressRegion":"PB","addressCountry":"BR"},'
+  '"areaServed":{"@type":"City","name":"Campina Grande"},"priceRange":"$$",'
+  '"description":"' + DESC + '","openingHoursSpecification":['
   '{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday"],"opens":"08:00","closes":"12:00"},'
   '{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday"],"opens":"14:00","closes":"19:00"},'
   '{"@type":"OpeningHoursSpecification","dayOfWeek":"Saturday","opens":"08:00","closes":"18:00"}]}')
@@ -47,8 +51,10 @@ HEAD = '\n'.join([
   '<meta property="og:image:height" content="630">',
   '<meta property="og:image:alt" content="Mauro Rações, pet shop em Campina Grande">',
   '<meta name="twitter:card" content="summary_large_image">',
+  '<meta name="geo.region" content="BR-PB">',
+  '<meta name="geo.placename" content="Campina Grande">',
   '<script type="application/ld+json">' + SCHEMA + '</script>',
-])
+] + (['<meta name="google-site-verification" content="' + GOOGLE_VERIFY + '">'] if GOOGLE_VERIFY else []))
 rep('<title>Vendas · Mauro Rações</title>', HEAD)
 
 # ---------- biblioteca do Supabase ----------

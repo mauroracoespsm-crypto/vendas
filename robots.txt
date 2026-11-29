@@ -1,0 +1,5 @@
+# Mauro Rações - todos os buscadores e IAs podem ler a loja
+User-agent: *
+Allow: /
+
+Sitemap: https://mauroracoespsm-crypto.github.io/vendas/sitemap.xml
