@@ -334,6 +334,7 @@ html.noanim *,html.noanim ::before,html.noanim ::after{animation:none!important;
 .prod.mini .pfoot + .golink, .prod.mini .pfoot + button{margin-top:.5rem}
 .prod.mini button[data-add]{width:100%}
 .alsog{position:absolute;left:.6rem;bottom:.6rem;background:white;color:var(--blue);border:1px solid #c9d0ee;border-radius:.4rem;padding:.05rem .45rem;font-size:.7rem;font-weight:750}
+.pimg:has(.alsog,.granelTag) .bftag{top:.6rem;bottom:auto}.pimg:has(.soldout) .bftag{top:auto;bottom:.6rem;right:auto;left:.6rem}.pimg:has(.soldout):has(.alsog,.granelTag) .bftag{display:none}
 #prodPage{max-width:1040px;margin:0 auto}
 #prodDetail .prod.full{display:grid;grid-template-columns:minmax(0,1fr);border-radius:1.1rem}
 #prodDetail .prod.full:hover{transform:none;box-shadow:none}
@@ -449,6 +450,7 @@ html.noanim *,html.noanim ::before,html.noanim ::after{animation:none!important;
   .kgchips button{padding:.12rem .4rem;font-size:.72rem}
   .gtotal{font-size:.75rem}
   .bftag{font-size:.62rem;right:.35rem;bottom:.35rem;padding:.05rem .35rem}
+  .pimg:has(.alsog,.granelTag) .bftag{top:.35rem;bottom:auto}
   .soldout{font-size:.66rem;right:.35rem;top:.35rem}
   .pbody{padding:.5rem .55rem .6rem;gap:.35rem}
   .pbody h3{font-size:.84rem;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.1em}
