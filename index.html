@@ -932,6 +932,8 @@ details.hist li{font-size:.86rem}details.hist li small{display:block;color:var(-
 .fbody details.hist ul>li:last-child{border-bottom:0}
 
 #bootMsg{display:none}
+/* enquanto a loja carrega, o conteúdo fica fora da tela: assim nada 'pula' quando as faixas e os produtos chegam (CLS) */
+body.booting>main,body.booting>footer{display:none}
 body.booting #bootMsg{display:flex;position:fixed;inset:0;z-index:100;align-items:center;justify-content:center;gap:.7rem;background:rgba(244,246,251,.92);font-weight:700;color:var(--blue)}
 .bspin{width:22px;height:22px;border-radius:50%;border:3px solid #c9cff5;border-top-color:var(--blue);animation:bspin .8s linear infinite}
 @keyframes bspin{to{transform:rotate(360deg)}}
@@ -955,7 +957,7 @@ body.booting #bootMsg{display:flex;position:fixed;inset:0;z-index:100;align-item
 .acctnote.on{background:#dff4e8;border-color:#bfe5cf}
 </style>
 </head>
-<body>
+<body class="booting">
 <div id="bootMsg" aria-live="polite"><span class="bspin"></span>Carregando a loja…</div>
 <div id="bootErr" hidden><b>Não foi possível abrir a loja.</b><br>Confira a internet e toque para tentar de novo.<br><button type="button" onclick="location.reload()">Tentar de novo</button></div>
 <header><div class="wrap">
