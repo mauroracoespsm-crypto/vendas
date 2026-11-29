@@ -1945,7 +1945,7 @@ function cardHTML(p, full = false) {
   const out = soldOut(p), c = catOf(p.cat), bf = bfActive();
   const promo = bf && hasBf(vr);
   let h = '<article class="prod' + (full ? ' full' : '') + (G ? ' granel' : '') + '" data-id="' + p.id + '">';
-  h += '<div class="pimg c-' + c.id + '">' + (p.img ? '<img src="' + p.img + '" alt="" loading="lazy">' : ic(G ? 'scale' : c.ic)) + '<span class="pet">' + PETS[p.pet] + '</span>' + (out ? '<span class="soldout">Esgotado</span>' : '') +
+  h += '<div class="pimg c-' + c.id + '">' + (p.img ? '<img src="' + p.img + '" alt="' + esc(p.name) + '" loading="lazy" decoding="async">' : ic(G ? 'scale' : c.ic)) + '<span class="pet">' + PETS[p.pet] + '</span>' + (out ? '<span class="soldout">Esgotado</span>' : '') +
     (bf && inBf(p) ? '<span class="bftag">Black Friday</span>' : '') + (G ? '<span class="granelTag">A granel</span>' : bigBag(p, vi) && cfg.raio ? '<span class="freetag">Frete grátis até ' + raioTxt() + '</span>' : '') + '</div>';
   h += '<div class="pbody"><h3>' + esc(p.name) + '</h3>' + (p.desc ? '<p class="pdesc">' + esc(p.desc) + '</p>' : '');
   if (p.vars.length > 1) {
@@ -1975,7 +1975,7 @@ function miniCardHTML(p) {
   const pr = sizes.length ? Math.min(...sizes.map(([, i]) => priceOf(p, i))) : priceOf(p, p.vars.findIndex(x => x.granel));
   const promo = bf && inBf(p);
   let h = '<article class="prod mini" data-id="' + p.id + '">';
-  h += '<a class="pimg c-' + c.id + '" href="' + href + '" aria-label="' + esc(p.name) + '">' + (p.img ? '<img src="' + p.img + '" alt="" loading="lazy">' : ic(sizes.length ? c.ic : 'scale')) + '<span class="pet">' + PETS[p.pet] + '</span>' +
+  h += '<a class="pimg c-' + c.id + '" href="' + href + '" aria-label="' + esc(p.name) + '">' + (p.img ? '<img src="' + p.img + '" alt="' + esc(p.name) + '" loading="lazy" decoding="async">' : ic(sizes.length ? c.ic : 'scale')) + '<span class="pet">' + PETS[p.pet] + '</span>' +
     (out ? '<span class="soldout">Esgotado</span>' : '') + (promo ? '<span class="bftag">Black Friday</span>' : '') + (G && sizes.length ? '<span class="alsog">Também a granel</span>' : G ? '<span class="granelTag">A granel</span>' : '') + '</a>';
   h += '<div class="pbody"><a href="' + href + '"><h3>' + esc(p.name) + '</h3></a>';
   if (p.cat === 'medicamentos') h += '<p class="vet">' + ic('shield') + 'Consulte o veterinário</p>';
@@ -2307,7 +2307,7 @@ async function orsDistance(addrText) {
 let brandQ = '';
 function renderBrands() {
   const M = cfg.marcas || [];
-  const one = (m, i, hid) => '<button type="button" class="brand' + (m.img ? ' hasimg' : '') + '" data-brand="' + i + '" title="Ver produtos ' + esc(m.nome) + '"' + (hid ? ' tabindex="-1" aria-hidden="true"' : '') + '>' + (m.img ? '<img src="' + m.img + '" alt="' + esc(m.nome) + '">' : '<span>' + esc(m.nome) + '</span>') + '</button>';
+  const one = (m, i, hid) => '<button type="button" class="brand' + (m.img ? ' hasimg' : '') + '" data-brand="' + i + '" title="Ver produtos ' + esc(m.nome) + '"' + (hid ? ' tabindex="-1" aria-hidden="true"' : '') + '>' + (m.img ? '<img src="' + m.img + '" alt="' + esc(m.nome) + '" loading="lazy" decoding="async">' : '<span>' + esc(m.nome) + '</span>') + '</button>';
   const anim = cfg.anim !== false && !matchMedia('(prefers-reduced-motion: reduce)').matches && M.length > 1;
   $('footBrands').innerHTML = M.length ? '<div class="brands"><h3>Marcas que trabalhamos</h3><div class="brow' + (anim ? ' run' : '') + '" id="brow"><div class="btrack" style="--dur:' + Math.max(16, M.length * 3.2) + 's">' + M.map((m, i) => one(m, i)).join('') + (anim ? M.map((m, i) => one(m, i, true)).join('') : '') + '</div></div></div>' : '';
   const r = $('brow'); if (r && !anim) enableDrag(r);
@@ -3382,7 +3382,8 @@ $('pFoto').addEventListener('change', e => {
     const max = 500, s = Math.min(1, max / Math.max(img.width, img.height));
     const cv = document.createElement('canvas'); cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s);
     const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
-    editImg = cv.toDataURL('image/jpeg', .82); URL.revokeObjectURL(url); showThumb();
+    editImg = cv.toDataURL('image/webp', .8); if (!editImg.startsWith('data:image/webp')) editImg = cv.toDataURL('image/jpeg', .82); /* WebP é bem menor; navegador antigo cai no JPEG */
+    URL.revokeObjectURL(url); showThumb();
   };
   img.onerror = () => feedback('Não consegui abrir essa imagem.', true);
   img.src = url;
