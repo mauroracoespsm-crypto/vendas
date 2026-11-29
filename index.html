@@ -2966,7 +2966,7 @@ function render(back = false) {
   $('fab').style.display = ['home', 'cat', 'prod'].includes(pg) ? '' : 'none';
   $('footFree').hidden = !['home', 'cat', 'prod', 'cart'].includes(pg);
   $('footBrands').hidden = !['home', 'cat', 'prod', 'cart'].includes(pg) || !(cfg.marcas || []).length;
-  if (pg !== 'prod') document.title = 'Vendas · ' + cfg.nome;
+  if (pg !== 'prod') document.title = "Mauro Rações · Pet shop e ração em Campina Grande - PB";
   if (changed && !back) window.scrollTo(0, 0);
   if (pg === 'home') renderHome();
   else if (pg === 'cat') {
@@ -3654,7 +3654,7 @@ function applyCfg() {
   $('shopNotice').hidden = !cfg.aviso; $('shopNotice').textContent = cfg.aviso;
   $('footNome').textContent = cfg.nome; $('footEnd').textContent = storeText() + (cfg.fone ? ' · ' + fone(cfg.fone) : '');
   $('footHora').textContent = ' · ' + horaCurta(); renderBrands();
-  document.title = 'Vendas · ' + cfg.nome;
+  document.title = "Mauro Rações · Pet shop e ração em Campina Grande - PB";
   applyBf(); if (typeof renderEntBar === 'function') renderEntBar();
 }
 $('exportBtn').addEventListener('click', () => {

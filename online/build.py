@@ -58,6 +58,8 @@ HEAD = '\n'.join([
   '<script type="application/ld+json">' + SCHEMA + '</script>',
 ] + (['<meta name="google-site-verification" content="' + GOOGLE_VERIFY + '">'] if GOOGLE_VERIFY else []))
 rep('<title>Vendas · Mauro Rações</title>', HEAD)
+# o JavaScript trocava o título da aba para 'Vendas · Mauro Rações' ao abrir; mantém o título de SEO (o Google lê o título depois do JS)
+rep("document.title = 'Vendas · ' + cfg.nome;", 'document.title = ' + json.dumps(TITLE, ensure_ascii=False) + ';', 2)
 
 # ---------- biblioteca do Supabase ----------
 rep('<script>\n', '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>\n<script>\n', 1)
