@@ -1,5 +1,5 @@
 # Gera online/index.html (versão online, ligada ao Supabase) a partir de src.html (modelo offline).
-import re, sys
+import re, sys, json
 import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'src.html')
@@ -23,11 +23,15 @@ SB_KEY = 'sb_publishable_nfrKVSYJD-rK8gltOxMVDA_wS-Nh5-Y'
 
 # ---------- SEO e prévia de link (WhatsApp, Google, redes) ----------
 SITE = 'https://mauroracoespsm-crypto.github.io/vendas/'
-TITLE = 'Mauro Rações · Pet shop em Campina Grande'
-DESC = 'Pet shop em Campina Grande: ração (também a granel), petiscos, remédios e acessórios para cães, gatos, pássaros e peixes. Peça pelo site e receba em casa.'
+TITLE = 'Mauro Rações · Pet shop e ração em Campina Grande - PB'
+DESC = 'Pet shop em Campina Grande (PB): ração para cachorro e gato (também a granel), petiscos, remédios e acessórios. Peça pelo site e receba em casa.'
+# Código do Google Search Console (método "Tag HTML"). Deixe vazio até o dono mandar o código.
+GOOGLE_VERIFY = ''
 SCHEMA = ('{"@context":"https://schema.org","@type":"PetStore","name":"Mauro Rações","url":"' + SITE + '","image":"' + SITE + 'og.png",'
   '"telephone":"+55 83 98875-4689","address":{"@type":"PostalAddress","streetAddress":"Rua Augusto Borborema, 162 - Liberdade",'
-  '"addressLocality":"Campina Grande","addressRegion":"PB","addressCountry":"BR"},"openingHoursSpecification":['
+  '"addressLocality":"Campina Grande","addressRegion":"PB","addressCountry":"BR"},'
+  '"areaServed":{"@type":"City","name":"Campina Grande"},"priceRange":"$$",'
+  '"description":"' + DESC + '","openingHoursSpecification":['
   '{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday"],"opens":"08:00","closes":"12:00"},'
   '{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday"],"opens":"14:00","closes":"19:00"},'
   '{"@type":"OpeningHoursSpecification","dayOfWeek":"Saturday","opens":"08:00","closes":"18:00"}]}')
@@ -47,8 +51,10 @@ HEAD = '\n'.join([
   '<meta property="og:image:height" content="630">',
   '<meta property="og:image:alt" content="Mauro Rações, pet shop em Campina Grande">',
   '<meta name="twitter:card" content="summary_large_image">',
+  '<meta name="geo.region" content="BR-PB">',
+  '<meta name="geo.placename" content="Campina Grande">',
   '<script type="application/ld+json">' + SCHEMA + '</script>',
-])
+] + (['<meta name="google-site-verification" content="' + GOOGLE_VERIFY + '">'] if GOOGLE_VERIFY else []))
 rep('<title>Vendas · Mauro Rações</title>', HEAD)
 
 # ---------- biblioteca do Supabase ----------
@@ -709,5 +715,46 @@ imgs=re.findall(r'data:image/png;base64,([A-Za-z0-9+/=]+)',s)
 t=t.replace('%%LOGOIMG%%','<img src="data:image/png;base64,'+imgs[1]+'" alt="">').replace('%%FAV%%',imgs[0]).replace('%%LOGO%%',imgs[1])
 # a página já nasce em modo 'carregando' (antes até do JavaScript rodar), para não mostrar a vitrine vazia e depois empurrá-la
 rep('<body>\n<div id="bootMsg"', '<body class="booting">\n<div id="bootMsg"')
+# ---------- medição (Google Analytics 4, Google Ads, Meta Pixel, Clarity) ----------
+# Tudo vazio = nada é carregado. Quando o dono quiser, é só colar o código aqui.
+# Os scripts só carregam depois da primeira interação do cliente (rolar, tocar, clicar ou digitar),
+# para não pesar na abertura da loja nem no PageSpeed.
+GA4_ID = ''        # ex.: G-XXXXXXXXXX
+GADS_ID = ''       # ex.: AW-123456789
+META_PIXEL_ID = '' # ex.: 1234567890
+CLARITY_ID = ''    # ex.: abcd1234ef
+if GA4_ID or GADS_ID or META_PIXEL_ID or CLARITY_ID:
+  px = """<script>(function(){var ids=%s,feito=false,ev=['scroll','pointerdown','keydown','touchstart'];
+function js(u){var s=document.createElement('script');s.async=true;s.src=u;document.head.appendChild(s);}
+function carregar(){if(feito)return;feito=true;ev.forEach(function(e){removeEventListener(e,carregar);});
+var g=ids.ga4||ids.ads;if(g){window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments);};gtag('js',new Date());
+if(ids.ga4)gtag('config',ids.ga4);if(ids.ads)gtag('config',ids.ads);js('https://www.googletagmanager.com/gtag/js?id='+g);}
+if(ids.meta){var f=window.fbq=function(){f.callMethod?f.callMethod.apply(f,arguments):f.queue.push(arguments);};if(!window._fbq)window._fbq=f;
+f.push=f;f.loaded=true;f.version='2.0';f.queue=[];js('https://connect.facebook.net/en_US/fbevents.js');fbq('init',ids.meta);fbq('track','PageView');}
+if(ids.clarity){window.clarity=window.clarity||function(){(clarity.q=clarity.q||[]).push(arguments);};js('https://www.clarity.ms/tag/'+ids.clarity);}}
+ev.forEach(function(e){addEventListener(e,carregar,{once:true,passive:true});});})();</script>
+</body>""" % json.dumps({'ga4': GA4_ID, 'ads': GADS_ID, 'meta': META_PIXEL_ID, 'clarity': CLARITY_ID})
+  rep('</body>', px)
+
+# ---------- arquivo publicado mais enxuto: sem comentários de código (ficam só no src.html) ----------
+def enxugar(t):
+  t = re.sub(r'\n?<!--(?!\[).*?-->', '', t, flags=re.S)  # comentários HTML
+  i, j = t.index('<style>'), t.index('</style>')  # CSS: não tem textos com /* dentro
+  t = t[:i] + re.sub(r'/\*.*?\*/\n?', '', t[i:j], flags=re.S) + t[j:]
+  # JS: só comentários que ocupam a linha inteira (nunca mexe em /* ou // no meio de código ou de textos)
+  out, dentro = [], False
+  for ln in t.split('\n'):
+    s = ln.strip()
+    if dentro:
+      if '*/' in s: dentro = False
+      continue
+    if s.startswith('/*') and not s.startswith('/*"'):
+      if '*/' not in s: dentro = True
+      elif not s.endswith('*/'): out.append(ln); continue
+      continue
+    if s.startswith('//'): continue
+    out.append(ln)
+  return '\n'.join(out)
+t = enxugar(t)
 open(OUT, 'w', encoding='utf-8').write(t)
 print('ok', len(t))
