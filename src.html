@@ -1945,7 +1945,7 @@ function cardHTML(p, full = false) {
   const out = soldOut(p), c = catOf(p.cat), bf = bfActive();
   const promo = bf && hasBf(vr);
   let h = '<article class="prod' + (full ? ' full' : '') + (G ? ' granel' : '') + '" data-id="' + p.id + '">';
-  h += '<div class="pimg c-' + c.id + '">' + (p.img ? '<img src="' + p.img + '" alt="" loading="lazy" decoding="async">' : ic(G ? 'scale' : c.ic)) + '<span class="pet">' + PETS[p.pet] + '</span>' + (out ? '<span class="soldout">Esgotado</span>' : '') +
+  h += '<div class="pimg c-' + c.id + '">' + (p.img ? '<img src="' + p.img + '" alt="' + esc(p.name) + '" loading="lazy" decoding="async">' : ic(G ? 'scale' : c.ic)) + '<span class="pet">' + PETS[p.pet] + '</span>' + (out ? '<span class="soldout">Esgotado</span>' : '') +
     (bf && inBf(p) ? '<span class="bftag">Black Friday</span>' : '') + (G ? '<span class="granelTag">A granel</span>' : bigBag(p, vi) && cfg.raio ? '<span class="freetag">Frete grátis até ' + raioTxt() + '</span>' : '') + '</div>';
   h += '<div class="pbody"><h3>' + esc(p.name) + '</h3>' + (p.desc ? '<p class="pdesc">' + esc(p.desc) + '</p>' : '');
   if (p.vars.length > 1) {
@@ -1975,7 +1975,7 @@ function miniCardHTML(p) {
   const pr = sizes.length ? Math.min(...sizes.map(([, i]) => priceOf(p, i))) : priceOf(p, p.vars.findIndex(x => x.granel));
   const promo = bf && inBf(p);
   let h = '<article class="prod mini" data-id="' + p.id + '">';
-  h += '<a class="pimg c-' + c.id + '" href="' + href + '" aria-label="' + esc(p.name) + '">' + (p.img ? '<img src="' + p.img + '" alt="" loading="lazy" decoding="async">' : ic(sizes.length ? c.ic : 'scale')) + '<span class="pet">' + PETS[p.pet] + '</span>' +
+  h += '<a class="pimg c-' + c.id + '" href="' + href + '" aria-label="' + esc(p.name) + '">' + (p.img ? '<img src="' + p.img + '" alt="' + esc(p.name) + '" loading="lazy" decoding="async">' : ic(sizes.length ? c.ic : 'scale')) + '<span class="pet">' + PETS[p.pet] + '</span>' +
     (out ? '<span class="soldout">Esgotado</span>' : '') + (promo ? '<span class="bftag">Black Friday</span>' : '') + (G && sizes.length ? '<span class="alsog">Também a granel</span>' : G ? '<span class="granelTag">A granel</span>' : '') + '</a>';
   h += '<div class="pbody"><a href="' + href + '"><h3>' + esc(p.name) + '</h3></a>';
   if (p.cat === 'medicamentos') h += '<p class="vet">' + ic('shield') + 'Consulte o veterinário</p>';
