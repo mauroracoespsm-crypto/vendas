@@ -1,0 +1,149 @@
+# Servidor Supabase de mentira, para testar a página sem internet (Playwright intercepta as chamadas).
+import json, base64, time, re, copy
+from urllib.parse import urlparse, parse_qs
+SEED = json.load(open(''+__import__('os').path.dirname(__import__('os').path.dirname(__import__('os').path.abspath(__file__)))+'/online/seed.json'))
+def b64(d): return base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip('=')
+ADMIN_EMAIL = 'mauroracoespsm@gmail.com'; ADMIN_PASS = 'SenhaTeste123'
+class Mock:
+    def __init__(self):
+        self.products = {p['id']: copy.deepcopy(p) for p in SEED['products']}
+        self.cfg = copy.deepcopy(SEED['cfg']); self.cfg['progDesc'] = 5
+        self.orders = []; self.programs = {}; self.doses = {}; self.seq = 0; self.ors = True
+        self.calls = []; self.must_change = False
+        self.custs = {}; self.profiles = {}; self.cur = 'admin'
+        self.token = 'h.' + b64({'sub': 'u1', 'email': ADMIN_EMAIL, 'role': 'authenticated', 'exp': int(time.time()) + 3600, 'aud': 'authenticated'}) + '.s'
+    def user(self): return {'id': 'u1', 'aud': 'authenticated', 'role': 'authenticated', 'email': ADMIN_EMAIL, 'email_confirmed_at': '2026-01-01T00:00:00Z', 'app_metadata': {'provider': 'email'}, 'user_metadata': {'must_change': self.must_change}, 'created_at': '2026-01-01T00:00:00Z'}
+    def now(self): return time.strftime('%Y-%m-%dT%H:%M:%S.000Z', time.gmtime())
+    def is_admin(self, req): return (req.headers.get('authorization') or '') == 'Bearer ' + self.token
+    def ctoken(self, email): return 'h.' + b64({'sub': 'c-' + email, 'email': email, 'role': 'authenticated', 'exp': 4102444800, 'aud': 'authenticated'}) + '.s'
+    def cuser_of(self, req):
+        a = req.headers.get('authorization') or ''
+        for e in self.custs:
+            if a == 'Bearer ' + self.ctoken(e): return e
+        return None
+    def cu(self, e): return {'id': 'c-' + e, 'aud': 'authenticated', 'role': 'authenticated', 'email': e, 'email_confirmed_at': '2026-01-01T00:00:00Z', 'app_metadata': {'provider': 'email'}, 'user_metadata': {'nome': self.custs[e]['nome']}, 'created_at': '2026-01-01T00:00:00Z'}
+    def reserved(self):
+        m = {}
+        for o in self.orders:
+            if o['status'] == 'cancelado' or o.get('stockDone'): continue
+            for i in o['items']:
+                k = i['pid'] + '|' + ('G' if 'kg' in i else i['label']); m[k] = m.get(k, 0) + (i['kg'] if 'kg' in i else i['qty'])
+        return m
+    def place(self, dev, p, km):
+        items = []; sub = 0
+        for it in p['items']:
+            pr = self.products[it['pid']]; v = pr['vars'][it['vi']]; step = v.get('passo', .5) if v.get('granel') else 1
+            unit = round(v['price'] * step, 2); line = round(unit * it['qty'], 2); sub += line
+            i = {'pid': it['pid'], 'vi': it['vi'], 'name': pr['name'], 'label': v['label'], 'price': unit, 'qty': it['qty']}
+            if v.get('granel'): i['kg'] = round(it['qty'] * step, 3); i['perKg'] = v['price']
+            items.append(i)
+        sub = round(sub, 2); fee = 0 if p['mode'] == 'retirada' else (None if km is None else (0 if sub >= 150 else 5))
+        self.seq += 1; n = self.seq
+        o = {'n': n, 'at': self.now(), 'status': 'recebido', 'hist': [{'s': 'recebido', 'at': self.now()}], 'mode': p['mode'], 'pay': p['pay'], 'parc': 1, 'obs': p.get('obs', ''),
+             'cust': p['cust'], 'items': items, 'sub': sub, 'disc': 0, 'fee': fee, 'total': round(sub + (fee or 0), 2), 'paySt': 'aguardando', 'stockDone': False, 'prog': None, '_dev': dev}
+        if p.get('newProg'):
+            pid = 'pg%d' % n; self.programs[pid] = {'id': pid, '_dev': dev, 'fone': p['cust']['fone'], 'nome': p['cust']['nome'], 'items': p['items'], 'freq': p['newProg']['freq'], 'next': self.now(), 'mode': p['mode'], 'pay': p['pay'], 'status': 'ativa'}
+            o['prog'] = pid; o['progStart'] = True
+        self.orders.insert(0, o); return o
+    def clean(self, o): return {k: v for k, v in o.items() if k not in ('_dev', '_user')}
+    def handle(self, route):
+        req = route.request; u = urlparse(req.url); path = u.path; q = parse_qs(u.query)
+        body = req.post_data_json if req.post_data else None
+        self.calls.append((req.method, path, body))
+        J = lambda d, s=200: route.fulfill(status=s, content_type='application/json', body=json.dumps(d), headers={'Access-Control-Allow-Origin': '*'})
+        if req.method == 'OPTIONS': return route.fulfill(status=200, headers={'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*'})
+        single = 'vnd.pgrst.object' in (req.headers.get('accept') or '')
+        if path == '/rest/v1/products':
+            if req.method == 'GET': return J([{'id': k, 'data': v} for k, v in self.products.items() if v.get('active', True) or self.is_admin(req)])
+            if req.method == 'POST':
+                if not self.is_admin(req): return J({'message': 'rls'}, 401)
+                rows = body if isinstance(body, list) else [body]
+                for r in rows: self.products[r['id']] = {**r['data'], 'id': r['id']}
+                return J(rows, 201)
+            if req.method == 'DELETE':
+                pid = q['id'][0].replace('eq.', ''); self.products.pop(pid, None); return J([], 204)
+        if path == '/rest/v1/settings':
+            if req.method == 'GET': return J({'data': self.cfg} if single else [{'data': self.cfg}])
+            if req.method == 'PATCH': self.cfg = body['data']; return J([], 204)
+        if path == '/rest/v1/orders':
+            if not self.is_admin(req): return J([])
+            if req.method == 'GET': return J([{'data': self.clean(o)} for o in self.orders])
+        if path in ('/rest/v1/programs', '/rest/v1/doses'):
+            src = self.programs if 'programs' in path else self.doses
+            return J([{'id': k, 'data': {kk: vv for kk, vv in v.items() if kk != '_dev'}} for k, v in src.items()] if self.is_admin(req) else [])
+        if path.startswith('/rest/v1/rpc/'):
+            fn = path.split('/')[-1]
+            if fn == 'my_data':
+                dev = body['p_token']; ce = self.cuser_of(req)
+                return J({'orders': [self.clean(o) for o in self.orders if o['_dev'] == dev or (ce and o.get('_user') == ce)], 'programs': [{k: v for k, v in g.items() if k != '_dev'} for g in self.programs.values() if g['_dev'] == dev], 'doses': [], 'reserved': self.reserved()})
+            if fn == 'ors_configured': return J(self.ors)
+            if fn == 'claim_device':
+                ce = self.cuser_of(req); n = 0
+                for o in self.orders:
+                    if o['_dev'] == body['p_token'] and not o.get('_user'): o['_user'] = ce; n += 1
+                return J({'orders': n, 'programs': 0, 'doses': 0})
+            if fn == 'reserved_all': return J(self.reserved())
+            if fn == 'is_admin': return J(self.is_admin(req))
+            if fn in ('confirm_payment', 'cancel_order', 'set_status', 'admin_prog', 'set_ors_key', 'import_backup') and not self.is_admin(req):
+                return J({'message': 'sem_permissao'}, 400)
+            if fn == 'confirm_payment':
+                o = next(x for x in self.orders if x['n'] == body['p_n'])
+                if o.get('payment'): return J({'ok': False, 'dup': True, 'o': self.clean(o), 'msg': 'já foi confirmado'})
+                for i in o['items']:
+                    v = self.products[i['pid']]['vars'][i['vi']]
+                    if v.get('stock') is not None: v['stock'] = round(v['stock'] - (i.get('kg') or i['qty']), 3)
+                o['stockDone'] = True; o['paySt'] = 'pago'; o['payment'] = {'id': 'pay%d' % o['n'], 'at': self.now(), 'by': body['p_by'], 'amount': body['p_amount']}
+                o['hist'].append({'s': 'pagamento', 'at': self.now(), 'by': body['p_by'], 'amount': body['p_amount']})
+                return J({'ok': True, 'o': self.clean(o)})
+            if fn == 'set_status':
+                o = next(x for x in self.orders if x['n'] == body['p_n']); o['status'] = body['p_status']; o['hist'].append({'s': body['p_status'], 'at': self.now(), 'by': body['p_by']}); return J({'order': self.clean(o)})
+            if fn == 'cancel_order':
+                o = next(x for x in self.orders if x['n'] == body['p_n']); o['status'] = 'cancelado'; o['paySt'] = 'estornado' if o.get('payment') else 'cancelado'
+                if o.get('payment'): o['refund'] = {'id': 'r', 'at': self.now(), 'by': body['p_by'], 'amount': o['payment']['amount']}
+                return J({'order': self.clean(o)})
+            if fn == 'client_received':
+                o = next(x for x in self.orders if x['n'] == body['p_n'] and x['_dev'] == body['p_token']); o['status'] = 'entregue'; return J({'order': self.clean(o)})
+            if fn == 'set_ors_key': self.ors = bool(body['p_key']); return J(True)
+            return J({'message': 'mock: rpc ' + fn + ' não implementada'}, 404)
+        if path == '/functions/v1/pedido':
+            self.last_fn_headers = dict(req.headers)
+            if body['action'] == 'quote': return J({'status': 'ok', 'km': 3.2, 'label': 'Rua X'} if self.ors else {'status': 'nokey'})
+            if body['action'] == 'order':
+                o = body['order']; km = 3.2 if o['mode'] == 'entrega' and self.ors else None
+                for it in o['items']:
+                    v = self.products[it['pid']]['vars'][it['vi']]
+                    if v.get('stock') is not None and it['qty'] > v['stock'] - self.reserved().get(it['pid'] + '|' + v['label'], 0):
+                        return J({'error': 'Estoque insuficiente: ' + self.products[it['pid']]['name']})
+                od = self.place(body['token'], o, km)
+                ce = self.cuser_of(route.request)
+                if ce: od['_user'] = ce
+                return J({'order': self.clean(od), 'dist': None})
+        if path == '/rest/v1/profiles':
+            ce = self.cuser_of(req)
+            if req.method == 'GET': return J({'data': self.profiles[ce]} if ce in self.profiles else None) if single else J([{'data': self.profiles[ce]}] if ce in self.profiles else [])
+            if req.method == 'POST': self.profiles[ce] = (body if isinstance(body, dict) else body[0])['data']; return J([], 201)
+        if path == '/auth/v1/signup':
+            self.custs[body['email']] = {'nome': body.get('data', {}).get('nome', ''), 'pass': body['password'], 'confirmed': False}
+            u = self.cu(body['email']); u['email_confirmed_at'] = None; return J(u)
+        if path == '/auth/v1/authorize': return route.fulfill(status=200, body='google')
+        if path == '/auth/v1/token':
+            if q.get('grant_type') == ['password'] and body.get('email') in self.custs:
+                e = body['email']; c = self.custs[e]
+                if c['pass'] != body.get('password'): return J({'error': 'invalid_grant', 'msg': 'Invalid login credentials', 'code': 'invalid_credentials'}, 400)
+                if not c['confirmed']: return J({'error': 'email_not_confirmed', 'msg': 'Email not confirmed', 'code': 'email_not_confirmed'}, 400)
+                return J({'access_token': self.ctoken(e), 'token_type': 'bearer', 'expires_in': 3600, 'expires_at': int(time.time()) + 3600, 'refresh_token': 'rt', 'user': self.cu(e)})
+            if q.get('grant_type') == ['password']:
+                if body.get('email') == ADMIN_EMAIL and body.get('password') == ADMIN_PASS:
+                    return J({'access_token': self.token, 'token_type': 'bearer', 'expires_in': 3600, 'expires_at': int(time.time()) + 3600, 'refresh_token': 'rt', 'user': self.user()})
+                return J({'error': 'invalid_grant', 'error_description': 'Invalid login credentials', 'code': 'invalid_credentials', 'msg': 'Invalid login credentials'}, 400)
+            return J({'access_token': self.token, 'token_type': 'bearer', 'expires_in': 3600, 'expires_at': int(time.time()) + 3600, 'refresh_token': 'rt', 'user': self.user()})
+        if path == '/auth/v1/user':
+            if req.method == 'PUT': self.must_change = False; return J(self.user())
+            return J(self.user())
+        if path == '/auth/v1/logout': return route.fulfill(status=204)
+        if path == '/auth/v1/recover': return J({})
+        return J({'message': 'mock: sem rota ' + req.method + ' ' + path}, 404)
+
+def attach(ctx, mock):
+    ctx.route(lambda url: 'supabase.co' in url, mock.handle)
+    ctx.route(lambda url: 'cdn.jsdelivr.net/npm/@supabase' in url, lambda r: r.fulfill(path='/tmp/sbjs/node_modules/@supabase/supabase-js/dist/umd/supabase.js', content_type='application/javascript'))
