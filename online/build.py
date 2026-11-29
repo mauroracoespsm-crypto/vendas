@@ -27,9 +27,11 @@ TITLE = 'Mauro Rações · Pet shop e ração em Campina Grande - PB'
 DESC = 'Pet shop em Campina Grande (PB): ração para cachorro e gato (também a granel), petiscos, remédios e acessórios. Peça pelo site e receba em casa.'
 # Código do Google Search Console (método "Tag HTML"). Deixe vazio até o dono mandar o código.
 GOOGLE_VERIFY = ''
+MAPS = 'https://maps.app.goo.gl/vMsaB54WMPrGawvm9'  # perfil da loja no Google
 SCHEMA = ('{"@context":"https://schema.org","@type":"PetStore","name":"Mauro Rações","url":"' + SITE + '","image":"' + SITE + 'og.png",'
   '"telephone":"+55 83 98875-4689","address":{"@type":"PostalAddress","streetAddress":"Rua Augusto Borborema, 162 - Liberdade",'
-  '"addressLocality":"Campina Grande","addressRegion":"PB","addressCountry":"BR"},'
+  '"addressLocality":"Campina Grande","addressRegion":"PB","postalCode":"58414-330","addressCountry":"BR"},'
+  '"hasMap":"' + MAPS + '","sameAs":["' + MAPS + '","https://www.instagram.com/mauro.racoes/"],'
   '"areaServed":{"@type":"City","name":"Campina Grande"},"priceRange":"$$",'
   '"description":"' + DESC + '","openingHoursSpecification":['
   '{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday"],"opens":"08:00","closes":"12:00"},'
