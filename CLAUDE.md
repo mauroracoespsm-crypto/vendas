@@ -25,8 +25,11 @@ online/pedido/index.ts Edge function `pedido` (verify_jwt=false, CORS): action '
                       em api.heigit.org) e 'order' (chama place_order com service role; se vier Bearer de usuário,
                       liga pedido/programa/doses ao user_id)
 online/seed.json/.sql Config padrão + 26 produtos de exemplo (p01–p26), já carregados no banco
-supabase/migrations/  001–006, todas JÁ APLICADAS no projeto
-tests/                Testes Playwright (Python). mock_sb.py simula o Supabase; o supabase-js UMD 2.119.2 é servido
+supabase/migrations/  001–006 JÁ APLICADAS; 007_seguranca (rate limit, audit_log, MFA no is_admin) — ver SEGURANCA.md
+supabase/rollback/    "desfazer" de cada migration nova (ex.: 007_desfazer.sql)
+SEGURANCA.md          Os 20 requisitos de segurança, manutenção mensal e plano de recuperação
+.github/workflows/vigia.yml  Vigia diária (site no ar, função pedido, segredos, hash SRI do supabase-js)
+tests/                Testes Playwright (Python; seguranca_test.py cobre MFA/CSP/XSS). mock_sb.py simula o Supabase; o supabase-js UMD 2.119.2 é servido
                       de /tmp/sbjs (npm i @supabase/supabase-js@2.119.2 em /tmp/sbjs antes de rodar)
 assets/Entregas.html  Fonte das logos (base64) usadas no build
 ```
@@ -70,6 +73,7 @@ Sempre edite `src.html` e/ou `build.py`, nunca o `index.html` direto. Publicar =
    (backup do offline → import_backup); opcional: página de Política de Privacidade (hoje o Google aponta para a home).
 
 ## Cuidados
+- Trocar a versão do supabase-js exige atualizar `SB_JS_SRI` no build.py (senão o site não carrega). A CSP fica no build.py: endereço novo (API, CDN) precisa entrar nela.
 - Não colocar segredos (service role, chave SMTP, client secret do Google) em arquivos do repo — o site é público.
 - UPDATE/DELETE sem WHERE no banco pede confirmação do dono.
 - Mudança visual grande: mostrar print antes.

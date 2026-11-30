@@ -2,6 +2,8 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://enjzzwhjvgxiihmteuyu.supabase.co wss://enjzzwhjvgxiihmteuyu.supabase.co https://api.heigit.org https://world.openpetfoodfacts.org https://world.openfoodfacts.org https://world.openproductsfacts.org; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/png" href="data:image/png;base64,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">
 <title>Mauro Rações · Pet shop e ração em Campina Grande - PB</title>
@@ -1287,8 +1289,15 @@ body.booting #bootMsg{display:flex;position:fixed;inset:0;z-index:100;align-item
           <input id="bFoto" type="file" accept="image/*" hidden>
           <button type="button" id="bAdd" class="mini" data-ic="plus" style="margin-top:.6rem">Adicionar marca</button>
         </fieldset>
+        <fieldset class="part" style="grid-column:1/-1" id="mfaBox">
+          <legend>Segurança do painel</legend>
+          <p class="hint" style="margin-top:0">Verificação em duas etapas: além da senha, o painel pede um código de 6 números que muda a cada 30 segundos, gerado por um aplicativo no seu celular (Google Authenticator, Microsoft Authenticator ou Authy). Mesmo que alguém descubra a senha, não entra sem o celular.</p>
+          <div id="mfaArea"></div>
+          <p class="hint">Por segurança, o painel fecha sozinho depois de 30 minutos sem uso neste aparelho.</p>
+        </fieldset>
         <fieldset class="part" style="grid-column:1/-1">
           <legend>Backup</legend>
+          <p class="hint" id="bkAge" style="margin-top:0"></p>
           <p class="hint" style="margin-top:0">Baixe uma cópia de tudo em arquivo quando quiser. Para trazer os produtos do Vendas antigo (do computador), use <b>Restaurar backup</b> com o arquivo baixado lá.</p>
           <div style="display:flex;gap:.6rem;flex-wrap:wrap">
             <button id="exportBtn" type="button" data-ic="down">Baixar backup</button>
@@ -1445,11 +1454,12 @@ body.booting #bootMsg{display:flex;position:fixed;inset:0;z-index:100;align-item
   </form>
 </dialog>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl = u => /^(https:\/\/|data:image\/|blob:)/i.test(String(u || '').trim()) ? esc(String(u).trim()) : '';
 const NM_LOW = new Set(['de','da','do','das','dos','e','com','sem','para','em','ao','a','o','p/']), NM_WORD = new Set(['mix','mar','cat','dog','pá','bio','pet','gel','sol','pó','mel']);
 const nm = s => { s = String(s ?? ''); if (/\p{Ll}/u.test(s)) return s;
   return s.split(/(\s+)/).map((w, i) => { const l = w.toLocaleLowerCase('pt-BR');
@@ -1550,7 +1560,7 @@ const PETS = {cao:'Cão', gato:'Gato', passaros:'Pássaros', peixes:'Peixes', ou
 const SB_URL = 'https://enjzzwhjvgxiihmteuyu.supabase.co', SB_KEY = 'sb_publishable_nfrKVSYJD-rK8gltOxMVDA_wS-Nh5-Y';
 const sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true, flowType:'pkce'}}) : null;
 let custUser = null, custProfile = null;
-let resvServer = {}, orsOn = false, admUser = null, admOk = false, scope = 'shop';
+let resvServer = {}, orsOn = false, admUser = null, admOk = false, scope = 'shop', admPendMfa = false, admPendRec = false;
 const mine = {orders:[], programs:[], doses:[]}, adm = {orders:[], programs:[], doses:[]};
 async function callFn(body) {
   const h = {'Content-Type':'application/json', apikey:SB_KEY};
@@ -2083,8 +2093,8 @@ function cardHTML(p, full = false) {
   ui.qty[p.id] = qty;
   const out = soldOut(p), c = catOf(p.cat), bf = bfActive();
   const promo = bf && hasBf(vr);
-  let h = '<article class="prod' + (full ? ' full' : '') + (G ? ' granel' : '') + '" data-id="' + p.id + '">';
-  h += '<div class="pimg c-' + c.id + '">' + (p.img ? '<img src="' + p.img + '" alt="' + esc(nm(p.name)) + '" loading="lazy" decoding="async">' : noPhoto(p, G ? 'scale' : c.ic)) + '<span class="pet">' + PETS[p.pet] + '</span>' + (out ? '<span class="soldout">Esgotado</span>' : '') +
+  let h = '<article class="prod' + (full ? ' full' : '') + (G ? ' granel' : '') + '" data-id="' + esc(p.id) + '">';
+  h += '<div class="pimg c-' + c.id + '">' + (p.img ? '<img src="' + safeUrl(p.img) + '" alt="' + esc(nm(p.name)) + '" loading="lazy" decoding="async">' : noPhoto(p, G ? 'scale' : c.ic)) + '<span class="pet">' + PETS[p.pet] + '</span>' + (out ? '<span class="soldout">Esgotado</span>' : '') +
     (bf && inBf(p) ? '<span class="bftag">Black Friday</span>' : '') + (G ? '<span class="granelTag">A granel</span>' : bigBag(p, vi) && cfg.raio ? '<span class="freetag">Frete grátis até ' + raioTxt() + '</span>' : '') + '</div>';
   h += '<div class="pbody"><h3>' + esc(nm(p.name)) + '</h3>' + (p.desc ? '<p class="pdesc">' + esc(p.desc) + '</p>' : '');
   if (p.vars.length > 1) {
@@ -2113,8 +2123,8 @@ function miniCardHTML(p) {
   const only = p.vars.length === 1 && !p.vars[0].granel;
   const pr = sizes.length ? Math.min(...sizes.map(([, i]) => priceOf(p, i))) : priceOf(p, p.vars.findIndex(x => x.granel));
   const promo = bf && inBf(p);
-  let h = '<article class="prod mini" data-id="' + p.id + '">';
-  h += '<a class="pimg c-' + c.id + '" href="' + href + '" aria-label="' + esc(nm(p.name)) + '">' + (p.img ? '<img src="' + p.img + '" alt="' + esc(nm(p.name)) + '" loading="lazy" decoding="async">' : noPhoto(p, sizes.length ? c.ic : 'scale')) + '<span class="pet">' + PETS[p.pet] + '</span>' +
+  let h = '<article class="prod mini" data-id="' + esc(p.id) + '">';
+  h += '<a class="pimg c-' + c.id + '" href="' + href + '" aria-label="' + esc(nm(p.name)) + '">' + (p.img ? '<img src="' + safeUrl(p.img) + '" alt="' + esc(nm(p.name)) + '" loading="lazy" decoding="async">' : noPhoto(p, sizes.length ? c.ic : 'scale')) + '<span class="pet">' + PETS[p.pet] + '</span>' +
     (out ? '<span class="soldout">Esgotado</span>' : '') + (promo ? '<span class="bftag">Black Friday</span>' : '') + (G && sizes.length ? '<span class="alsog">Também a granel</span>' : G ? '<span class="granelTag">A granel</span>' : '') + '</a>';
   h += '<div class="pbody"><a href="' + href + '"><h3>' + esc(nm(p.name)) + '</h3></a>';
   if (p.cat === 'medicamentos') h += '<p class="vet">' + ic('shield') + 'Consulte o veterinário</p>';
@@ -2241,8 +2251,8 @@ function renderAgain() {
   for (const o of myOrders()) for (const i of o.items) { const k = i.pid + ':' + i.vi, p = prodById(i.pid); if (!p || !p.active || seenK.has(k) || !p.vars[i.vi]) continue; seenK.add(k); list.push([p, i.vi, i.kg ? i.qty : i.qty, o]); }
   $('againSec').hidden = !list.length;
   $('again').innerHTML = list.slice(0, 8).map(([p, vi, q, o]) => { const v = p.vars[vi], c = catOf(p.cat);
-    return '<div class="agcard"><a class="agimg pimg c-' + c.id + '" href="#/p/' + p.id + '">' + (p.img ? '<img src="' + p.img + '" alt="" loading="lazy">' : ic(v.granel ? 'scale' : c.ic)) + '</a><div class="agt"><b>' + esc(nm(p.name)) + '</b><small>' + (v.granel ? 'a granel' : esc(v.label)) + ' · ' + brl(priceOf(p, vi)) + (v.granel ? '/kg' : '') + '</small><small class="when">Pedido nº ' + pad(o.n) + ' · ' + dt(o.at).split(/[ ,]/)[0] + '</small></div>' +
-      '<button type="button" class="agbtn" data-again="' + p.id + ':' + vi + ':' + q + '">' + ic('repeat') + 'Pedir de novo</button></div>'; }).join('');
+    return '<div class="agcard"><a class="agimg pimg c-' + c.id + '" href="#/p/' + esc(p.id) + '">' + (p.img ? '<img src="' + safeUrl(p.img) + '" alt="" loading="lazy">' : ic(v.granel ? 'scale' : c.ic)) + '</a><div class="agt"><b>' + esc(nm(p.name)) + '</b><small>' + (v.granel ? 'a granel' : esc(v.label)) + ' · ' + brl(priceOf(p, vi)) + (v.granel ? '/kg' : '') + '</small><small class="when">Pedido nº ' + pad(o.n) + ' · ' + dt(o.at).split(/[ ,]/)[0] + '</small></div>' +
+      '<button type="button" class="agbtn" data-again="' + esc(p.id) + ':' + vi + ':' + q + '">' + ic('repeat') + 'Pedir de novo</button></div>'; }).join('');
 }
 $('again').addEventListener('click', e => { const b = e.target.closest('[data-again]'); if (!b) return; const [id, vi, q] = b.dataset.again.split(':'); const p = prodById(id); if (p) addToCart(p, +vi, +q || 1); });
 function renderHome() {
@@ -2318,7 +2328,7 @@ function addToCart(p, vi, qty, quiet = false) {
   saveCart(); sound('add');
   if (!$('feedback').classList.contains('error')) feedback(qtyTxt(p, vi, qty) + ' ' + nm(p.name) + (isG(p, vi) ? ' (a granel)' : '') + ' adicionado');
   ui.qty[p.id] = 0;
-  if (page === 'prod' && document.querySelector('#prodDetail .prod[data-id="' + p.id + '"]')) {
+  if (page === 'prod' && document.querySelector('#prodDetail .prod[data-id="' + esc(p.id) + '"]')) {
     const back = hasGranel(p) && !p.vars.some(x => !x.granel) ? 'granel' : p.cat;
     setTimeout(() => { if (page === 'prod') goBackOr('#/c/' + back); }, 450);
     return qty;
@@ -2451,7 +2461,7 @@ async function orsDistance(addrText) {
 let brandQ = '';
 function renderBrands() {
   const M = cfg.marcas || [];
-  const one = (m, i, hid) => '<button type="button" class="brand' + (m.img ? ' hasimg' : '') + '" data-brand="' + i + '" title="Ver produtos ' + esc(m.nome) + '"' + (hid ? ' tabindex="-1" aria-hidden="true"' : '') + '>' + (m.img ? '<img src="' + m.img + '" alt="' + esc(m.nome) + '" loading="lazy" decoding="async">' : '<span>' + esc(m.nome) + '</span>') + '</button>';
+  const one = (m, i, hid) => '<button type="button" class="brand' + (m.img ? ' hasimg' : '') + '" data-brand="' + i + '" title="Ver produtos ' + esc(m.nome) + '"' + (hid ? ' tabindex="-1" aria-hidden="true"' : '') + '>' + (m.img ? '<img src="' + safeUrl(m.img) + '" alt="' + esc(m.nome) + '" loading="lazy" decoding="async">' : '<span>' + esc(m.nome) + '</span>') + '</button>';
   const anim = cfg.anim !== false && !matchMedia('(prefers-reduced-motion: reduce)').matches && M.length > 1;
   $('footBrands').innerHTML = M.length ? '<div class="brands"><h3>Marcas que trabalhamos</h3><div class="brow' + (anim ? ' run' : '') + '" id="brow"><div class="btrack" style="--dur:' + Math.max(16, M.length * 3.2) + 's">' + M.map((m, i) => one(m, i)).join('') + (anim ? M.map((m, i) => one(m, i, true)).join('') : '') + '</div></div></div>' : '';
   const r = $('brow'); if (r && !anim) enableDrag(r);
@@ -2463,7 +2473,7 @@ $('footBrands').addEventListener('click', e => {
 });
 let editMarcas = [], bFotoIdx = -1;
 function renderBEdit() {
-  $('bEdit').innerHTML = editMarcas.map((m, i) => '<div class="brow2" data-i="' + i + '"><div class="bth">' + (m.img ? '<img src="' + m.img + '" alt="">' : '<span>' + esc((m.nome || '?').slice(0, 2)) + '</span>') + '</div>' +
+  $('bEdit').innerHTML = editMarcas.map((m, i) => '<div class="brow2" data-i="' + i + '"><div class="bth">' + (m.img ? '<img src="' + safeUrl(m.img) + '" alt="">' : '<span>' + esc((m.nome || '?').slice(0, 2)) + '</span>') + '</div>' +
     '<input data-b="nome" maxlength="40" value="' + esc(m.nome) + '" placeholder="Nome da marca" aria-label="Nome da marca">' +
     '<button type="button" class="mini" data-b="foto">' + ic('image') + (m.img ? 'Trocar logo' : 'Colocar logo') + '</button>' +
     (m.img ? '<button type="button" class="mini ghost" data-b="semfoto" title="Tirar logo">Tirar logo</button>' : '') +
@@ -2701,7 +2711,7 @@ function renderExtras() {
   else if ($('oProg').checked && cfg.progDesc > 0) $('progFrom').hidden = false, $('progFrom').innerHTML = ic('repeat') + ' A compra de hoje é pelo preço normal. O desconto de <b>' + pctTxt(cfg.progDesc) + '</b> começa na primeira reposição programada.';
   const ds = [...new Map(cart.map(c => prodById(c.pid)).filter(p => p && p.dose > 0).map(p => [p.id, p])).values()];
   const keep = new Set([...$('doseBox').querySelectorAll('input[data-dose]:not(:checked)')].map(i => i.dataset.dose));
-  $('doseBox').innerHTML = ds.length ? '<small style="display:block;margin-top:.6rem">Quer que a gente lembre da próxima dose?</small>' + ds.map(p => '<label class="chk"><input type="checkbox" data-dose="' + p.id + '"' + (keep.has(p.id) ? '' : ' checked') + '>' + esc(p.name) + ': lembrar em ' + p.dose + ' dias (' + dShort(addDays(new Date(), p.dose)) + ')</label>').join('') : '';
+  $('doseBox').innerHTML = ds.length ? '<small style="display:block;margin-top:.6rem">Quer que a gente lembre da próxima dose?</small>' + ds.map(p => '<label class="chk"><input type="checkbox" data-dose="' + esc(p.id) + '"' + (keep.has(p.id) ? '' : ' checked') + '>' + esc(p.name) + ': lembrar em ' + p.dose + ' dias (' + dShort(addDays(new Date(), p.dose)) + ')</label>').join('') : '';
 }
 $('oProg').addEventListener('change', () => { renderExtras(); updateCheckout(); });
 function updateCheckout() {
@@ -3049,7 +3059,7 @@ function showTab(t) {
   curTab = t;
   for (const b of document.querySelectorAll('[data-tab]')) b.toggleAttribute('aria-current', b.dataset.tab === t);
   for (const k of ['home','orders','prods','progs','doses','cfg']) $('tab-' + k).hidden = k !== t;
-  if (t === 'home') renderOverview(); else if (t === 'prods') renderProdTable(); else if (t === 'orders') renderOrders(); else if (t === 'progs' || t === 'doses') renderAdmLists(); else fillCfg();
+  if (t === 'home') renderOverview(); else if (t === 'prods') renderProdTable(); else if (t === 'orders') renderOrders(); else if (t === 'progs' || t === 'doses') renderAdmLists(); else { fillCfg(); if (typeof renderMfa === 'function') { renderMfa(); const d = backupAge(); $('bkAge').innerHTML = d === null ? '<b style="color:var(--red)">Nenhum backup baixado neste computador ainda.</b> Baixe um agora e repita toda semana.' : d > 7 ? '<b style="color:var(--red)">Último backup: há ' + d + ' dias.</b> Baixe um novo.' : 'Último backup: ' + (d === 0 ? 'hoje' : 'há ' + d + (d === 1 ? ' dia' : ' dias')) + '.'; } }
   renderSide();
 }
 const CAT_COLORS = {racoes:'#f1cc31', medicamentos:'#4ade80', acessorios:'#8b9bff', higiene:'#5ec8dd', petiscos:'#f59e6b'};
@@ -3193,22 +3203,23 @@ $('backShop').addEventListener('click', () => go('#/'));
 const admOpen = () => admOk;
 let lkMode = 'login', lkBusy = false;
 function showLock(mode) {
-  lkMode = mode || 'login';
+  lkMode = mode || (admPendMfa ? 'mfa' : 'login');
   $('admLock').hidden = false; document.querySelector('.admshell').hidden = true;
   $('lockForm').classList.remove('showrec'); $('lkRecBox').hidden = true; $('lkRecWrap').hidden = true;
   const L = lkMode;
-  $('lkTitle').textContent = L === 'forgot' ? 'Recuperar senha' : L === 'newpass' ? 'Crie sua senha' : 'Área da loja';
-  $('lkSub').textContent = L === 'forgot' ? 'Digite seu e-mail. Vamos mandar um link para você criar uma senha nova.' : L === 'newpass' ? 'Escolha a senha que você vai usar para entrar no painel (pelo menos 8 caracteres).' : 'Entre com seu e-mail e senha.';
-  $('lkName').closest('.lkf').hidden = L === 'newpass'; $('lkPass').closest('.lkf').hidden = L === 'forgot'; $('lkConfWrap').hidden = L !== 'newpass';
+  $('lkTitle').textContent = L === 'mfa' ? 'Código de verificação' : L === 'forgot' ? 'Recuperar senha' : L === 'newpass' ? 'Crie sua senha' : 'Área da loja';
+  $('lkSub').textContent = L === 'mfa' ? 'Abra o aplicativo autenticador no celular e digite o código de 6 números de "Mauro Rações".' : L === 'forgot' ? 'Digite seu e-mail. Vamos mandar um link para você criar uma senha nova.' : L === 'newpass' ? 'Escolha a senha que você vai usar para entrar no painel (pelo menos 8 caracteres).' : 'Entre com seu e-mail e senha.';
+  $('lkName').closest('.lkf').hidden = L === 'newpass' || L === 'mfa'; $('lkEye').hidden = L === 'mfa';
+  Object.assign($('lkPass'), L === 'mfa' ? {type:'text', inputMode:'numeric', maxLength:6} : {type:'password', inputMode:'text', maxLength:72}); $('lkPass').closest('.lkf').hidden = L === 'forgot'; $('lkConfWrap').hidden = L !== 'newpass';
   $('lkForgot').hidden = L !== 'login';
-  $('lkPass').placeholder = L === 'newpass' ? 'Senha nova' : 'Senha'; $('lkPass').autocomplete = L === 'newpass' ? 'new-password' : 'current-password';
+  $('lkPass').placeholder = L === 'mfa' ? 'Código de 6 números' : L === 'newpass' ? 'Senha nova' : 'Senha'; $('lkPass').autocomplete = L === 'mfa' ? 'one-time-code' : L === 'newpass' ? 'new-password' : 'current-password';
   $('lkPass').value = ''; $('lkConf').value = ''; $('lkErr').textContent = ''; $('lkErr').style.color = '';
-  $('lkBtn').firstChild.textContent = L === 'forgot' ? 'Mandar link ' : L === 'newpass' ? 'Salvar senha e entrar ' : 'Entrar no painel ';
-  $('lkNote').innerHTML = L !== 'login' ? '<button type="button" id="lkCancel">Voltar para entrar com a senha</button>' : '';
+  $('lkBtn').firstChild.textContent = L === 'mfa' ? 'Confirmar código ' : L === 'forgot' ? 'Mandar link ' : L === 'newpass' ? 'Salvar senha e entrar ' : 'Entrar no painel ';
+  $('lkNote').innerHTML = L === 'mfa' ? '<button type="button" id="lkMfaOut">Sair e entrar com outra conta</button>' : L !== 'login' ? '<button type="button" id="lkCancel">Voltar para entrar com a senha</button>' : '';
   $('lkHi').textContent = (admUser && admUser.user_metadata && admUser.user_metadata.nome) || cfg.nome.split(' ')[0];
   const h = new Date().getHours();
   $('lkGreet').textContent = (h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite') + '. Os pedidos de todos os aparelhos chegam aqui, ao vivo.';
-  $('lkToday').innerHTML = [['lock', 'Acesso só com e-mail e senha'], ['clock', 'Pedidos novos aparecem na hora'], ['box', 'Estoque e pagamentos no servidor']].map(([i, l]) => '<div>' + ic(i) + l + '</div>').join('');
+  $('lkToday').innerHTML = [['lock', 'Acesso com e-mail, senha e código'], ['clock', 'Pedidos novos aparecem na hora'], ['box', 'Estoque e pagamentos no servidor']].map(([i, l]) => '<div>' + ic(i) + l + '</div>').join('');
   setTimeout(() => { const f = L === 'newpass' ? $('lkPass') : !$('lkName').value ? $('lkName') : $('lkPass'); if (!matchMedia('(pointer:coarse)').matches) f.focus(); }, 50);
 }
 function lkFail(msg) { $('lkErr').style.color = ''; $('lkErr').textContent = msg; const c = $('lockForm'); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); }
@@ -3220,6 +3231,10 @@ async function enterPanel() {
   sound('unlock');
 }
 async function afterLogin(user) {
+  let need = false; try { need = await rpc('admin_needs_mfa'); } catch {}
+  if (need) { admUser = user; admPendMfa = true; return showLock('mfa'); }
+  admPendMfa = false;
+  if (admPendRec) { admPendRec = false; admUser = user; admOk = false; return showLock('newpass'); }
   let ok = false; try { ok = await rpc('is_admin'); } catch {}
   if (!ok) { admOk = false; await onCustLogin(user); return lkFail('Este e-mail é de cliente e não tem acesso ao painel.'); }
   admUser = user; admOk = true;
@@ -3236,6 +3251,18 @@ $('lockForm').addEventListener('submit', async e => {
       const {data, error} = await sb.auth.signInWithPassword({email, password:pass});
       if (error) { $('lkPass').value = ''; return lkFail(/rate|many/i.test(error.message) ? 'Muitas tentativas. Espere um pouco e tente de novo.' : /confirm/i.test(error.message) ? 'Confirme o seu e-mail antes de entrar.' : 'E-mail ou senha errados.'); }
       return await afterLogin(data.user);
+    }
+    if (lkMode === 'mfa') {
+      const code = $('lkPass').value.replace(/\D/g, '');
+      if (code.length !== 6) return lkFail('Digite os 6 números do aplicativo.');
+      const {data:fs} = await sb.auth.mfa.listFactors();
+      const f = ((fs && fs.totp) || []).find(x => x.status === 'verified');
+      if (!f) return lkFail('Verificação não encontrada. Saia e entre de novo.');
+      const {error} = await sb.auth.mfa.challengeAndVerify({factorId:f.id, code});
+      $('lkPass').value = '';
+      if (error) return lkFail(/rate|many/i.test(error.message) ? 'Muitas tentativas. Espere um pouco e tente de novo.' : 'Código errado ou vencido. Confira o aplicativo e tente de novo.');
+      const {data:{user}} = await sb.auth.getUser();
+      return await afterLogin(user);
     }
     if (lkMode === 'forgot') {
       const email = $('lkName').value.trim().toLowerCase();
@@ -3260,13 +3287,17 @@ $('lkEye').addEventListener('click', () => { const show = $('lkPass').type === '
 $('lkForgot').addEventListener('click', () => showLock('forgot'));
 if (sb) sb.auth.onAuthStateChange((ev, session) => {
   if (ev === 'PASSWORD_RECOVERY' && session) setTimeout(async () => {
-    let isAdm = false; try { isAdm = await rpc('is_admin'); } catch {}
-    if (isAdm) { admUser = session.user; admOk = false; go('#/loja'); showLock('newpass'); } else { custUser = session.user; go('#/pedidos'); openAcct('newpass'); }
+    let isAdm = false, needMfa = false; try { isAdm = await rpc('is_admin'); needMfa = !isAdm && await rpc('admin_needs_mfa'); } catch {}
+    if (needMfa) { admUser = session.user; admOk = false; admPendMfa = true; admPendRec = true; go('#/loja'); showLock('mfa'); }
+    else if (isAdm) { admUser = session.user; admOk = false; go('#/loja'); showLock('newpass'); } else { custUser = session.user; go('#/pedidos'); openAcct('newpass'); }
   }, 50);
 });
-$('lkNote').addEventListener('click', e => { if (e.target.id === 'lkCancel') showLock('login'); });
+$('lkNote').addEventListener('click', async e => {
+  if (e.target.id === 'lkCancel') showLock('login');
+  if (e.target.id === 'lkMfaOut') { try { await sb.auth.signOut(); } catch {} admPendMfa = admPendRec = false; admUser = null; showLock('login'); }
+});
 $('lkShop').addEventListener('click', () => go('#/'));
-$('admOut').addEventListener('click', async () => { try { await sb.auth.signOut(); } catch {} admOk = false; admUser = null; if (rtChan) { sb.removeChannel(rtChan); rtChan = null; } setScope('shop'); await loadShop().catch(() => {}); feedback('Você saiu do painel.'); go('#/'); });
+$('admOut').addEventListener('click', async () => { try { await sb.auth.signOut(); } catch {} admOk = false; admUser = null; admPendMfa = admPendRec = false; if (rtChan) { sb.removeChannel(rtChan); rtChan = null; } setScope('shop'); await loadShop().catch(() => {}); feedback('Você saiu do painel.'); go('#/'); });
 $('backShop2').addEventListener('click', () => go('#/'));
 $('myBtn').addEventListener('click', () => go('#/pedidos'));
 $('logo').addEventListener('click', () => { ui.q = ''; $('q').value = ''; go('#/'); });
@@ -3310,7 +3341,7 @@ function renderProdTable() {
     const prices = (sz.length ? sz : p.vars).map(x => x.price), lo = Math.min(...prices), hi = Math.max(...prices);
     const st = p.vars.every(hasStock) ? '<span class="muted">Sem controle</span>' : soldOut(p) ? '<span class="badge r">Esgotado</span>' : p.vars.map(x => hasStock(x) ? '' : esc(x.label) + ': ' + (x.granel ? kgTxt(x.stock) : x.stock)).filter(Boolean).join('<br>');
     const free = p.vars.some((_, i) => bigBag(p, i));
-    h += '<tr data-id="' + p.id + '"' + (p.active ? '' : ' class="hid"') + '><td><div class="thumb">' + (p.img ? '<img src="' + p.img + '" alt="">' : ic(!sz.length ? 'scale' : catOf(p.cat).ic)) + '</div></td>';
+    h += '<tr data-id="' + esc(p.id) + '"' + (p.active ? '' : ' class="hid"') + '><td><div class="thumb">' + (p.img ? '<img src="' + safeUrl(p.img) + '" alt="">' : ic(!sz.length ? 'scale' : catOf(p.cat).ic)) + '</div></td>';
     h += '<td><strong>' + esc(p.name) + '</strong>' + (p.active ? '' : ' <span class="badge">Oculto</span>') + (inBf(p) ? ' <span class="badge k">Black Friday</span>' : '') + (free ? ' <span class="badge g">Frete grátis</span>' : '') + '<br><small>' + [sz.length ? sz.length + (sz.length === 1 ? ' tamanho' : ' tamanhos') : '', gv ? 'a granel' : ''].filter(Boolean).join(' + ') + '</small></td>';
     h += '<td class="hm">' + catOf(p.cat).nome + '</td><td class="hm">' + PETS[p.pet] + '</td><td>' + (!sz.length ? brl(gv.price) + '/kg' : (lo === hi ? brl(lo) : brl(lo) + ' a ' + brl(hi)) + (gv ? '<br><small>granel ' + brl(gv.price) + '/kg</small>' : '')) + '</td><td class="hm"><small>' + st + '</small></td>';
     h += '<td class="x"><button type="button" class="mini" data-act="edit">' + ic('edit') + ' Editar</button> <button type="button" class="mini ghost" data-act="toggle" title="' + (p.active ? 'Ocultar da loja' : 'Mostrar na loja') + '">' + ic(p.active ? 'eyeoff' : 'eye') + '</button> <button type="button" class="mini ghost" data-act="dup" title="Duplicar">' + ic('copy') + '</button> <button type="button" class="mini ghost danger" data-act="del" title="Excluir">' + ic('trash') + '</button></td></tr>';
@@ -3446,7 +3477,7 @@ function openProd(p) {
   $('prodDialog').showModal(); $('pNome').focus();
 }
 function showThumb() {
-  $('pThumb').innerHTML = editImg ? '<img src="' + editImg + '" alt="">' : ic(catOf($('pCat').value).ic);
+  $('pThumb').innerHTML = editImg ? '<img src="' + safeUrl(editImg) + '" alt="">' : ic(catOf($('pCat').value).ic);
   $('pFotoDel').hidden = !editImg;
 }
 $('pCat').addEventListener('change', showThumb);
@@ -3716,7 +3747,7 @@ $('exportBtn').addEventListener('click', () => {
   const data = {app:'Vendas', versao:'1.1', salvoEm:new Date().toISOString(), cfg, products, orders, seq:store.get('seq', 0), customers, programs, doses};
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], {type:'application/json'}));
   a.download = 'Vendas-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  feedback('Backup baixado.');
+  feedback('Backup baixado. Guarde o arquivo fora deste computador (pen drive ou Google Drive).'); try { localStorage.setItem('vendas.lastBackup', new Date().toISOString()); } catch {}
 });
 $('importBtn').addEventListener('click', () => $('importFile').click());
 $('importFile').addEventListener('change', async e => {
@@ -3867,6 +3898,60 @@ function fillFromProfile() {
   for (const [id, k] of [['oFone', 'fone'], ['oNome', 'nome'], ['oEnd', 'end'], ['oBairro', 'bairro'], ['oComp', 'comp'], ['oRef', 'ref']]) if (!$(id).value && c[k]) $(id).value = k === 'fone' ? fone(c[k]) : c[k];
 }
 function freshData() {}
+let mfaNew = null;
+async function renderMfa() {
+  const el = $('mfaArea'); if (!el || !sb) return;
+  let on = null;
+  try { const {data} = await sb.auth.mfa.listFactors(); on = ((data && data.totp) || []).find(x => x.status === 'verified') || null; } catch {}
+  if (on) { el.innerHTML = '<p><b style="color:var(--green)">● Ativada.</b> O painel pede o código do aplicativo a cada entrada.</p><button type="button" class="mini ghost" data-mfa="off">Desativar</button>'; return; }
+  if (mfaNew) {
+    el.innerHTML = '<ol class="hint" style="padding-left:1.2rem"><li>Instale no celular o <b>Google Authenticator</b> (ou Microsoft Authenticator / Authy).</li><li>No aplicativo, toque em <b>+</b> e <b>Ler código QR</b>, e aponte para o quadrado abaixo.</li><li>Digite aqui o código de 6 números que aparecer.</li></ol>' +
+      '<div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:center"><img src="' + esc(mfaNew.qr) + '" alt="Código QR para o aplicativo autenticador" width="180" height="180" style="background:#fff;border-radius:12px;padding:6px">' +
+      '<div><p class="hint" style="margin:0">Sem câmera? Digite esta chave no aplicativo:</p><code style="word-break:break-all;user-select:all">' + esc(mfaNew.secret) + '</code>' +
+      '<div style="display:flex;gap:.5rem;margin-top:.6rem"><input id="mfaCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="Código de 6 números" aria-label="Código de 6 números" style="max-width:12rem"><button type="button" class="mini" data-mfa="verify">Confirmar</button><button type="button" class="mini ghost" data-mfa="cancel">Cancelar</button></div></div></div>';
+    return;
+  }
+  el.innerHTML = '<p><b style="color:var(--red)">● Desligada.</b> Hoje o painel pede só e-mail e senha.</p><button type="button" class="mini" data-mfa="on">Ativar verificação em duas etapas</button>';
+}
+async function mfaClean() { try { const {data} = await sb.auth.mfa.listFactors(); for (const f of (data && data.all) || []) if (f.status !== 'verified') await sb.auth.mfa.unenroll({factorId:f.id}); } catch {} }
+$('mfaArea') && $('mfaArea').addEventListener('click', async e => {
+  const b = e.target.closest('[data-mfa]'); if (!b) return; const a = b.dataset.mfa;
+  b.disabled = true;
+  try {
+    if (a === 'on') {
+      await mfaClean();
+      const {data, error} = await sb.auth.mfa.enroll({factorType:'totp', friendlyName:'Painel Mauro Rações', issuer:'Mauro Rações'});
+      if (error) throw new Error('Não foi possível começar agora. Tente de novo.');
+      mfaNew = {id:data.id, qr:data.totp.qr_code, secret:data.totp.secret};
+    } else if (a === 'cancel') { if (mfaNew) await sb.auth.mfa.unenroll({factorId:mfaNew.id}).catch(() => {}); mfaNew = null; }
+    else if (a === 'verify') {
+      const code = ($('mfaCode').value || '').replace(/\D/g, '');
+      if (code.length !== 6) throw new Error('Digite os 6 números do aplicativo.');
+      const {error} = await sb.auth.mfa.challengeAndVerify({factorId:mfaNew.id, code});
+      if (error) throw new Error('Código errado ou vencido. Confira o aplicativo e tente de novo.');
+      mfaNew = null; feedback('Verificação em duas etapas ativada. Da próxima vez o painel vai pedir o código.'); sound('add');
+    } else if (a === 'off') {
+      if (!confirm('Desativar a verificação em duas etapas? O painel volta a pedir só e-mail e senha.')) return;
+      const {data} = await sb.auth.mfa.listFactors();
+      for (const f of (data && data.all) || []) { const {error} = await sb.auth.mfa.unenroll({factorId:f.id}); if (error) throw new Error('Não foi possível desativar. Saia e entre de novo no painel (com o código) e tente outra vez.'); }
+      await sb.auth.refreshSession().catch(() => {});
+      feedback('Verificação em duas etapas desativada.');
+    }
+  } catch (err) { feedback(err.message, true); }
+  finally { b.disabled = false; renderMfa(); }
+});
+const ADM_IDLE = 30 * 60 * 1000; let admLast = Date.now();
+['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(ev => addEventListener(ev, () => { admLast = Date.now(); }, {passive:true}));
+setInterval(async () => {
+  if (!admOk || Date.now() - admLast < ADM_IDLE) return;
+  admOk = false; admUser = null; admPendMfa = admPendRec = false;
+  try { await sb.auth.signOut(); } catch {}
+  if (rtChan) { sb.removeChannel(rtChan); rtChan = null; }
+  setScope('shop'); await loadShop().catch(() => {});
+  if (page === 'admin') showLock('login');
+  feedback('O painel foi fechado depois de 30 minutos sem uso. Entre de novo.');
+}, 30000);
+function backupAge() { try { const d = localStorage.getItem('vendas.lastBackup'); return d ? Math.floor((Date.now() - new Date(d)) / 864e5) : null; } catch { return null; } }
 async function reloadProducts() { const {data, error} = await sb.from('products').select('id,data'); if (!error) { products = rowsToProducts(data); resCache = null; } }
 async function confirmPayment(n, amount) {
   if (payBusy) return {ok:false, msg:'Aguarde, confirmando…'};
@@ -3895,7 +3980,7 @@ async function boot() {
   await loadShop();
   try {
     const {data:{session}} = await sb.auth.getSession();
-    if (session) { let ok = false; try { ok = await rpc('is_admin'); } catch {} if (ok) { admUser = session.user; admOk = !(session.user.user_metadata && session.user.user_metadata.must_change); if (admOk) { await loadAdmin(); startRealtime(); } } else await onCustLogin(session.user); }
+    if (session) { let ok = false, needMfa = false; try { ok = await rpc('is_admin'); needMfa = !ok && await rpc('admin_needs_mfa'); } catch {} if (needMfa) { admUser = session.user; admPendMfa = true; } else if (ok) { admUser = session.user; admOk = !(session.user.user_metadata && session.user.user_metadata.must_change); if (admOk) { await loadAdmin(); startRealtime(); } } else await onCustLogin(session.user); }
   } catch {}
 }
 let refreshing = false;

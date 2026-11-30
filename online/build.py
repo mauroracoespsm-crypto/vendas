@@ -714,6 +714,134 @@ rep("""    if (session) { let ok = false; try { ok = await rpc('is_admin'); } ca
 rep("""  if (!ok) { await sb.auth.signOut(); admOk = false; return lkFail('Este e-mail não tem acesso ao painel.'); }""",
     """  if (!ok) { admOk = false; await onCustLogin(user); return lkFail('Este e-mail é de cliente e não tem acesso ao painel.'); }""")
 
+# ======================= SEGURANÇA =======================
+# Verificação em duas etapas (MFA) no painel: o admin ativa em Configurações com um aplicativo autenticador.
+# Depois de ativada, o banco (is_admin) só libera o painel com o código (nível aal2). Ver migration 007.
+rep("let resvServer = {}, orsOn = false, admUser = null, admOk = false, scope = 'shop';",
+    "let resvServer = {}, orsOn = false, admUser = null, admOk = false, scope = 'shop', admPendMfa = false, admPendRec = false;")
+rep("  lkMode = mode || 'login';", "  lkMode = mode || (admPendMfa ? 'mfa' : 'login');")
+rep("""  $('lkTitle').textContent = L === 'forgot' ? 'Recuperar senha' : L === 'newpass' ? 'Crie sua senha' : 'Área da loja';""",
+    """  $('lkTitle').textContent = L === 'mfa' ? 'Código de verificação' : L === 'forgot' ? 'Recuperar senha' : L === 'newpass' ? 'Crie sua senha' : 'Área da loja';""")
+rep("""  $('lkSub').textContent = L === 'forgot' ?""", """  $('lkSub').textContent = L === 'mfa' ? 'Abra o aplicativo autenticador no celular e digite o código de 6 números de "Mauro Rações".' : L === 'forgot' ?""")
+rep("""  $('lkName').closest('.lkf').hidden = L === 'newpass';""", """  $('lkName').closest('.lkf').hidden = L === 'newpass' || L === 'mfa'; $('lkEye').hidden = L === 'mfa';
+  Object.assign($('lkPass'), L === 'mfa' ? {type:'text', inputMode:'numeric', maxLength:6} : {type:'password', inputMode:'text', maxLength:72});""")
+rep("""  $('lkPass').placeholder = L === 'newpass' ? 'Senha nova' : 'Senha'; $('lkPass').autocomplete = L === 'newpass' ? 'new-password' : 'current-password';""",
+    """  $('lkPass').placeholder = L === 'mfa' ? 'Código de 6 números' : L === 'newpass' ? 'Senha nova' : 'Senha'; $('lkPass').autocomplete = L === 'mfa' ? 'one-time-code' : L === 'newpass' ? 'new-password' : 'current-password';""")
+rep("""  $('lkBtn').firstChild.textContent = L === 'forgot' ?""", """  $('lkBtn').firstChild.textContent = L === 'mfa' ? 'Confirmar código ' : L === 'forgot' ?""")
+rep("""  $('lkNote').innerHTML = L !== 'login' ? '<button type="button" id="lkCancel">Voltar para entrar com a senha</button>' : '';""",
+    """  $('lkNote').innerHTML = L === 'mfa' ? '<button type="button" id="lkMfaOut">Sair e entrar com outra conta</button>' : L !== 'login' ? '<button type="button" id="lkCancel">Voltar para entrar com a senha</button>' : '';""")
+rep("""  $('lkToday').innerHTML = [['lock', 'Acesso só com e-mail e senha'],""", """  $('lkToday').innerHTML = [['lock', 'Acesso com e-mail, senha e código'],""")
+rep("""async function afterLogin(user) {
+  let ok = false;""", """async function afterLogin(user) {
+  let need = false; try { need = await rpc('admin_needs_mfa'); } catch {}
+  if (need) { admUser = user; admPendMfa = true; return showLock('mfa'); }
+  admPendMfa = false;
+  if (admPendRec) { admPendRec = false; admUser = user; admOk = false; return showLock('newpass'); }
+  let ok = false;""")
+rep("""    if (lkMode === 'forgot') {""", """    if (lkMode === 'mfa') {
+      const code = $('lkPass').value.replace(/\\D/g, '');
+      if (code.length !== 6) return lkFail('Digite os 6 números do aplicativo.');
+      const {data:fs} = await sb.auth.mfa.listFactors();
+      const f = ((fs && fs.totp) || []).find(x => x.status === 'verified');
+      if (!f) return lkFail('Verificação não encontrada. Saia e entre de novo.');
+      const {error} = await sb.auth.mfa.challengeAndVerify({factorId:f.id, code});
+      $('lkPass').value = '';
+      if (error) return lkFail(/rate|many/i.test(error.message) ? 'Muitas tentativas. Espere um pouco e tente de novo.' : 'Código errado ou vencido. Confira o aplicativo e tente de novo.');
+      const {data:{user}} = await sb.auth.getUser();
+      return await afterLogin(user);
+    }
+    if (lkMode === 'forgot') {""")
+rep("""    let isAdm = false; try { isAdm = await rpc('is_admin'); } catch {}
+    if (isAdm) {""", """    let isAdm = false, needMfa = false; try { isAdm = await rpc('is_admin'); needMfa = !isAdm && await rpc('admin_needs_mfa'); } catch {}
+    if (needMfa) { admUser = session.user; admOk = false; admPendMfa = true; admPendRec = true; go('#/loja'); showLock('mfa'); }
+    else if (isAdm) {""")
+rep("""    if (session) { let ok = false; try { ok = await rpc('is_admin'); } catch {} if (ok) {""",
+    """    if (session) { let ok = false, needMfa = false; try { ok = await rpc('is_admin'); needMfa = !ok && await rpc('admin_needs_mfa'); } catch {} if (needMfa) { admUser = session.user; admPendMfa = true; } else if (ok) {""")
+rep("""$('lkNote').addEventListener('click', e => { if (e.target.id === 'lkCancel') showLock('login'); });""",
+    """$('lkNote').addEventListener('click', async e => {
+  if (e.target.id === 'lkCancel') showLock('login');
+  if (e.target.id === 'lkMfaOut') { try { await sb.auth.signOut(); } catch {} admPendMfa = admPendRec = false; admUser = null; showLock('login'); }
+});""")
+# sair do painel também limpa o pedido de código
+rep("""$('admOut').addEventListener('click', async () => { try { await sb.auth.signOut(); } catch {} admOk = false; admUser = null;""",
+    """$('admOut').addEventListener('click', async () => { try { await sb.auth.signOut(); } catch {} admOk = false; admUser = null; admPendMfa = admPendRec = false;""")
+
+rep("""else if (t === 'progs' || t === 'doses') renderAdmLists(); else fillCfg();""",
+    """else if (t === 'progs' || t === 'doses') renderAdmLists(); else { fillCfg(); if (typeof renderMfa === 'function') { renderMfa(); const d = backupAge(); $('bkAge').innerHTML = d === null ? '<b style="color:var(--red)">Nenhum backup baixado neste computador ainda.</b> Baixe um agora e repita toda semana.' : d > 7 ? '<b style="color:var(--red)">Último backup: há ' + d + ' dias.</b> Baixe um novo.' : 'Último backup: ' + (d === 0 ? 'hoje' : 'há ' + d + (d === 1 ? ' dia' : ' dias')) + '.'; } }""")
+
+# ativar / desativar a verificação em duas etapas (Configurações)
+rep("""        <fieldset class="part" style="grid-column:1/-1">
+          <legend>Backup</legend>""", """        <fieldset class="part" style="grid-column:1/-1" id="mfaBox">
+          <legend>Segurança do painel</legend>
+          <p class="hint" style="margin-top:0">Verificação em duas etapas: além da senha, o painel pede um código de 6 números que muda a cada 30 segundos, gerado por um aplicativo no seu celular (Google Authenticator, Microsoft Authenticator ou Authy). Mesmo que alguém descubra a senha, não entra sem o celular.</p>
+          <div id="mfaArea"></div>
+          <p class="hint">Por segurança, o painel fecha sozinho depois de 30 minutos sem uso neste aparelho.</p>
+        </fieldset>
+        <fieldset class="part" style="grid-column:1/-1">
+          <legend>Backup</legend>
+          <p class="hint" id="bkAge" style="margin-top:0"></p>""")
+rep("""/* ===== AÇÕES DO PAINEL NO SERVIDOR ===== */
+function freshData() {}""", """/* ===== AÇÕES DO PAINEL NO SERVIDOR ===== */
+function freshData() {}
+/* verificação em duas etapas */
+let mfaNew = null;
+async function renderMfa() {
+  const el = $('mfaArea'); if (!el || !sb) return;
+  let on = null;
+  try { const {data} = await sb.auth.mfa.listFactors(); on = ((data && data.totp) || []).find(x => x.status === 'verified') || null; } catch {}
+  if (on) { el.innerHTML = '<p><b style="color:var(--green)">● Ativada.</b> O painel pede o código do aplicativo a cada entrada.</p><button type="button" class="mini ghost" data-mfa="off">Desativar</button>'; return; }
+  if (mfaNew) {
+    el.innerHTML = '<ol class="hint" style="padding-left:1.2rem"><li>Instale no celular o <b>Google Authenticator</b> (ou Microsoft Authenticator / Authy).</li><li>No aplicativo, toque em <b>+</b> e <b>Ler código QR</b>, e aponte para o quadrado abaixo.</li><li>Digite aqui o código de 6 números que aparecer.</li></ol>' +
+      '<div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:center"><img src="' + esc(mfaNew.qr) + '" alt="Código QR para o aplicativo autenticador" width="180" height="180" style="background:#fff;border-radius:12px;padding:6px">' +
+      '<div><p class="hint" style="margin:0">Sem câmera? Digite esta chave no aplicativo:</p><code style="word-break:break-all;user-select:all">' + esc(mfaNew.secret) + '</code>' +
+      '<div style="display:flex;gap:.5rem;margin-top:.6rem"><input id="mfaCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="Código de 6 números" aria-label="Código de 6 números" style="max-width:12rem"><button type="button" class="mini" data-mfa="verify">Confirmar</button><button type="button" class="mini ghost" data-mfa="cancel">Cancelar</button></div></div></div>';
+    return;
+  }
+  el.innerHTML = '<p><b style="color:var(--red)">● Desligada.</b> Hoje o painel pede só e-mail e senha.</p><button type="button" class="mini" data-mfa="on">Ativar verificação em duas etapas</button>';
+}
+async function mfaClean() { try { const {data} = await sb.auth.mfa.listFactors(); for (const f of (data && data.all) || []) if (f.status !== 'verified') await sb.auth.mfa.unenroll({factorId:f.id}); } catch {} }
+$('mfaArea') && $('mfaArea').addEventListener('click', async e => {
+  const b = e.target.closest('[data-mfa]'); if (!b) return; const a = b.dataset.mfa;
+  b.disabled = true;
+  try {
+    if (a === 'on') {
+      await mfaClean();
+      const {data, error} = await sb.auth.mfa.enroll({factorType:'totp', friendlyName:'Painel Mauro Rações', issuer:'Mauro Rações'});
+      if (error) throw new Error('Não foi possível começar agora. Tente de novo.');
+      mfaNew = {id:data.id, qr:data.totp.qr_code, secret:data.totp.secret};
+    } else if (a === 'cancel') { if (mfaNew) await sb.auth.mfa.unenroll({factorId:mfaNew.id}).catch(() => {}); mfaNew = null; }
+    else if (a === 'verify') {
+      const code = ($('mfaCode').value || '').replace(/\\D/g, '');
+      if (code.length !== 6) throw new Error('Digite os 6 números do aplicativo.');
+      const {error} = await sb.auth.mfa.challengeAndVerify({factorId:mfaNew.id, code});
+      if (error) throw new Error('Código errado ou vencido. Confira o aplicativo e tente de novo.');
+      mfaNew = null; feedback('Verificação em duas etapas ativada. Da próxima vez o painel vai pedir o código.'); sound('add');
+    } else if (a === 'off') {
+      if (!confirm('Desativar a verificação em duas etapas? O painel volta a pedir só e-mail e senha.')) return;
+      const {data} = await sb.auth.mfa.listFactors();
+      for (const f of (data && data.all) || []) { const {error} = await sb.auth.mfa.unenroll({factorId:f.id}); if (error) throw new Error('Não foi possível desativar. Saia e entre de novo no painel (com o código) e tente outra vez.'); }
+      await sb.auth.refreshSession().catch(() => {});
+      feedback('Verificação em duas etapas desativada.');
+    }
+  } catch (err) { feedback(err.message, true); }
+  finally { b.disabled = false; renderMfa(); }
+});
+/* painel fecha sozinho depois de 30 minutos sem uso */
+const ADM_IDLE = 30 * 60 * 1000; let admLast = Date.now();
+['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(ev => addEventListener(ev, () => { admLast = Date.now(); }, {passive:true}));
+setInterval(async () => {
+  if (!admOk || Date.now() - admLast < ADM_IDLE) return;
+  admOk = false; admUser = null; admPendMfa = admPendRec = false;
+  try { await sb.auth.signOut(); } catch {}
+  if (rtChan) { sb.removeChannel(rtChan); rtChan = null; }
+  setScope('shop'); await loadShop().catch(() => {});
+  if (page === 'admin') showLock('login');
+  feedback('O painel foi fechado depois de 30 minutos sem uso. Entre de novo.');
+}, 30000);
+/* lembrete de backup */
+function backupAge() { try { const d = localStorage.getItem('vendas.lastBackup'); return d ? Math.floor((Date.now() - new Date(d)) / 864e5) : null; } catch { return null; } }""")
+rep("  feedback('Backup baixado.');", "  feedback('Backup baixado. Guarde o arquivo fora deste computador (pen drive ou Google Drive).'); try { localStorage.setItem('vendas.lastBackup', new Date().toISOString()); } catch {}")
+
 s=open(os.path.join(ROOT, 'assets', 'Entregas.html'),encoding='utf-8').read()
 imgs=re.findall(r'data:image/png;base64,([A-Za-z0-9+/=]+)',s)
 t=t.replace('%%LOGOIMG%%','<img src="data:image/png;base64,'+imgs[1]+'" alt="">').replace('%%FAV%%',imgs[0]).replace('%%LOGO%%',imgs[1])
@@ -739,6 +867,40 @@ if(ids.clarity){window.clarity=window.clarity||function(){(clarity.q=clarity.q||
 ev.forEach(function(e){addEventListener(e,carregar,{once:true,passive:true});});})();</script>
 </body>""" % json.dumps({'ga4': GA4_ID, 'ads': GADS_ID, 'meta': META_PIXEL_ID, 'clarity': CLARITY_ID})
   rep('</body>', px)
+
+# ---------- proteções do navegador (CSP, referrer, integridade da biblioteca) ----------
+# CSP: o navegador só carrega scripts e só conversa com os endereços desta lista. Se um dia alguém conseguir
+# injetar código na página, ele não consegue mandar dados para fora nem carregar scripts de outro site.
+# (O GitHub Pages não deixa configurar cabeçalhos, por isso vai como <meta>.)
+SB_HOST = SB_URL.split('//')[1]
+csp_script = ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net']
+csp_connect = ["'self'", 'data:', 'blob:', SB_URL, 'wss://' + SB_HOST, 'https://api.heigit.org',
+               'https://world.openpetfoodfacts.org', 'https://world.openfoodfacts.org', 'https://world.openproductsfacts.org']
+if GA4_ID or GADS_ID:
+  csp_script += ['https://www.googletagmanager.com']; csp_connect += ['https://*.google-analytics.com', 'https://*.analytics.google.com', 'https://*.googletagmanager.com', 'https://*.g.doubleclick.net', 'https://www.google.com']
+if META_PIXEL_ID:
+  csp_script += ['https://connect.facebook.net']; csp_connect += ['https://www.facebook.com', 'https://connect.facebook.net']
+if CLARITY_ID:
+  csp_script += ['https://www.clarity.ms', 'https://*.clarity.ms']; csp_connect += ['https://*.clarity.ms']
+CSP = '; '.join([
+  "default-src 'self'",
+  'script-src ' + ' '.join(csp_script),
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data:",
+  'connect-src ' + ' '.join(csp_connect),
+  "media-src 'self' data: blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-src 'none'",
+  'upgrade-insecure-requests',
+])
+rep('<meta charset="utf-8">\n', '<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="' + CSP + '">\n<meta name="referrer" content="strict-origin-when-cross-origin">\n')
+# integridade (SRI): se o arquivo da biblioteca no jsdelivr for adulterado, o navegador se recusa a rodar
+SB_JS_SRI = 'sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ'
+rep('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>',
+    '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="' + SB_JS_SRI + '" crossorigin="anonymous"></script>')
 
 # ---------- arquivo publicado mais enxuto: sem comentários de código (ficam só no src.html) ----------
 def enxugar(t):
