@@ -11,10 +11,17 @@ class Mock:
         self.orders = []; self.programs = {}; self.doses = {}; self.seq = 0; self.ors = True
         self.calls = []; self.must_change = False
         self.custs = {}; self.profiles = {}; self.cur = 'admin'
-        self.token = 'h.' + b64({'sub': 'u1', 'email': ADMIN_EMAIL, 'role': 'authenticated', 'exp': int(time.time()) + 3600, 'aud': 'authenticated'}) + '.s'
-    def user(self): return {'id': 'u1', 'aud': 'authenticated', 'role': 'authenticated', 'email': ADMIN_EMAIL, 'email_confirmed_at': '2026-01-01T00:00:00Z', 'app_metadata': {'provider': 'email'}, 'user_metadata': {'must_change': self.must_change}, 'created_at': '2026-01-01T00:00:00Z'}
+        self.token = 'h.' + b64({'sub': 'u1', 'email': ADMIN_EMAIL, 'role': 'authenticated', 'exp': int(time.time()) + 3600, 'aud': 'authenticated', 'aal': 'aal1'}) + '.s'
+        # verificação em duas etapas: mfa=True quando o admin tem código ativado; token2 = sessão já com o código (aal2)
+        self.mfa = False; self.mfa_pending = False; self.totp = '123456'
+        self.token2 = 'h.' + b64({'sub': 'u1', 'email': ADMIN_EMAIL, 'role': 'authenticated', 'exp': int(time.time()) + 3600, 'aud': 'authenticated', 'aal': 'aal2'}) + '.s'
+    def user(self): return {'id': 'u1', 'aud': 'authenticated', 'role': 'authenticated', 'email': ADMIN_EMAIL, 'email_confirmed_at': '2026-01-01T00:00:00Z', 'app_metadata': {'provider': 'email'}, 'user_metadata': {'must_change': self.must_change}, 'created_at': '2026-01-01T00:00:00Z',
+        'factors': ([{'id': 'f1', 'factor_type': 'totp', 'status': 'verified' if self.mfa else 'unverified', 'friendly_name': 'Painel', 'created_at': '2026-01-01T00:00:00Z', 'updated_at': '2026-01-01T00:00:00Z'}] if (self.mfa or self.mfa_pending) else [])}
     def now(self): return time.strftime('%Y-%m-%dT%H:%M:%S.000Z', time.gmtime())
-    def is_admin(self, req): return (req.headers.get('authorization') or '') == 'Bearer ' + self.token
+    def is_admin(self, req):
+        a = req.headers.get('authorization') or ''
+        return a == 'Bearer ' + self.token2 or (not self.mfa and a == 'Bearer ' + self.token)
+    def needs_mfa(self, req): return self.mfa and (req.headers.get('authorization') or '') == 'Bearer ' + self.token
     def ctoken(self, email): return 'h.' + b64({'sub': 'c-' + email, 'email': email, 'role': 'authenticated', 'exp': 4102444800, 'aud': 'authenticated'}) + '.s'
     def cuser_of(self, req):
         a = req.headers.get('authorization') or ''
@@ -84,6 +91,7 @@ class Mock:
                 return J({'orders': n, 'programs': 0, 'doses': 0})
             if fn == 'reserved_all': return J(self.reserved())
             if fn == 'is_admin': return J(self.is_admin(req))
+            if fn == 'admin_needs_mfa': return J(self.needs_mfa(req))
             if fn in ('confirm_payment', 'cancel_order', 'set_status', 'admin_prog', 'set_ors_key', 'import_backup') and not self.is_admin(req):
                 return J({'message': 'sem_permissao'}, 400)
             if fn == 'confirm_payment':
@@ -141,9 +149,19 @@ class Mock:
             if req.method == 'PUT': self.must_change = False; return J(self.user())
             return J(self.user())
         if path == '/auth/v1/logout': return route.fulfill(status=204)
+        if path == '/auth/v1/factors' and req.method == 'POST':
+            self.mfa_pending = True
+            return J({'id': 'f1', 'type': 'totp', 'friendly_name': 'Painel', 'totp': {'qr_code': 'data:image/svg+xml;utf-8,<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>', 'secret': 'SEGREDOTESTE', 'uri': 'otpauth://totp/x'}})
+        if path == '/auth/v1/factors/f1/challenge': return J({'id': 'c1', 'type': 'totp', 'expires_at': int(time.time()) + 300})
+        if path == '/auth/v1/factors/f1/verify':
+            if body.get('code') != self.totp: return J({'code': 'mfa_verification_failed', 'msg': 'Invalid TOTP code entered', 'error_code': 'mfa_verification_failed'}, 422)
+            self.mfa = True; self.mfa_pending = False
+            return J({'access_token': self.token2, 'token_type': 'bearer', 'expires_in': 3600, 'expires_at': int(time.time()) + 3600, 'refresh_token': 'rt2', 'user': self.user()})
+        if path == '/auth/v1/factors/f1' and req.method == 'DELETE':
+            self.mfa = False; self.mfa_pending = False; return J({'id': 'f1'})
         if path == '/auth/v1/recover': return J({})
         return J({'message': 'mock: sem rota ' + req.method + ' ' + path}, 404)
 
 def attach(ctx, mock):
     ctx.route(lambda url: 'supabase.co' in url, mock.handle)
-    ctx.route(lambda url: 'cdn.jsdelivr.net/npm/@supabase' in url, lambda r: r.fulfill(path='/tmp/sbjs/node_modules/@supabase/supabase-js/dist/umd/supabase.js', content_type='application/javascript'))
+    ctx.route(lambda url: 'cdn.jsdelivr.net/npm/@supabase' in url, lambda r: r.fulfill(path='/tmp/sbjs/node_modules/@supabase/supabase-js/dist/umd/supabase.js', content_type='application/javascript', headers={'Access-Control-Allow-Origin': '*'}))

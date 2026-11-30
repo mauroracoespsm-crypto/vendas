@@ -1419,6 +1419,8 @@ details.hist li{font-size:.86rem}details.hist li small{display:block;color:var(-
 'use strict';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* endereço de imagem seguro: só https, data:image ou blob (bloqueia javascript: e aspas que quebram o HTML) */
+const safeUrl = u => /^(https:\/\/|data:image\/|blob:)/i.test(String(u || '').trim()) ? esc(String(u).trim()) : '';
 /* nomes cadastrados em CAIXA ALTA aparecem em formato normal para o cliente ("GOLDEN CÃES ADULTO" → "Golden Cães Adulto") */
 const NM_LOW = new Set(['de','da','do','das','dos','e','com','sem','para','em','ao','a','o','p/']), NM_WORD = new Set(['mix','mar','cat','dog','pá','bio','pet','gel','sol','pó','mel']);
 const nm = s => { s = String(s ?? ''); if (/\p{Ll}/u.test(s)) return s;
@@ -2002,8 +2004,8 @@ function cardHTML(p, full = false) {
   ui.qty[p.id] = qty;
   const out = soldOut(p), c = catOf(p.cat), bf = bfActive();
   const promo = bf && hasBf(vr);
-  let h = '<article class="prod' + (full ? ' full' : '') + (G ? ' granel' : '') + '" data-id="' + p.id + '">';
-  h += '<div class="pimg c-' + c.id + '">' + (p.img ? '<img src="' + p.img + '" alt="' + esc(nm(p.name)) + '" loading="lazy" decoding="async">' : noPhoto(p, G ? 'scale' : c.ic)) + '<span class="pet">' + PETS[p.pet] + '</span>' + (out ? '<span class="soldout">Esgotado</span>' : '') +
+  let h = '<article class="prod' + (full ? ' full' : '') + (G ? ' granel' : '') + '" data-id="' + esc(p.id) + '">';
+  h += '<div class="pimg c-' + c.id + '">' + (p.img ? '<img src="' + safeUrl(p.img) + '" alt="' + esc(nm(p.name)) + '" loading="lazy" decoding="async">' : noPhoto(p, G ? 'scale' : c.ic)) + '<span class="pet">' + PETS[p.pet] + '</span>' + (out ? '<span class="soldout">Esgotado</span>' : '') +
     (bf && inBf(p) ? '<span class="bftag">Black Friday</span>' : '') + (G ? '<span class="granelTag">A granel</span>' : bigBag(p, vi) && cfg.raio ? '<span class="freetag">Frete grátis até ' + raioTxt() + '</span>' : '') + '</div>';
   h += '<div class="pbody"><h3>' + esc(nm(p.name)) + '</h3>' + (p.desc ? '<p class="pdesc">' + esc(p.desc) + '</p>' : '');
   if (p.vars.length > 1) {
@@ -2032,8 +2034,8 @@ function miniCardHTML(p) {
   const only = p.vars.length === 1 && !p.vars[0].granel;
   const pr = sizes.length ? Math.min(...sizes.map(([, i]) => priceOf(p, i))) : priceOf(p, p.vars.findIndex(x => x.granel));
   const promo = bf && inBf(p);
-  let h = '<article class="prod mini" data-id="' + p.id + '">';
-  h += '<a class="pimg c-' + c.id + '" href="' + href + '" aria-label="' + esc(nm(p.name)) + '">' + (p.img ? '<img src="' + p.img + '" alt="' + esc(nm(p.name)) + '" loading="lazy" decoding="async">' : noPhoto(p, sizes.length ? c.ic : 'scale')) + '<span class="pet">' + PETS[p.pet] + '</span>' +
+  let h = '<article class="prod mini" data-id="' + esc(p.id) + '">';
+  h += '<a class="pimg c-' + c.id + '" href="' + href + '" aria-label="' + esc(nm(p.name)) + '">' + (p.img ? '<img src="' + safeUrl(p.img) + '" alt="' + esc(nm(p.name)) + '" loading="lazy" decoding="async">' : noPhoto(p, sizes.length ? c.ic : 'scale')) + '<span class="pet">' + PETS[p.pet] + '</span>' +
     (out ? '<span class="soldout">Esgotado</span>' : '') + (promo ? '<span class="bftag">Black Friday</span>' : '') + (G && sizes.length ? '<span class="alsog">Também a granel</span>' : G ? '<span class="granelTag">A granel</span>' : '') + '</a>';
   h += '<div class="pbody"><a href="' + href + '"><h3>' + esc(nm(p.name)) + '</h3></a>';
   if (p.cat === 'medicamentos') h += '<p class="vet">' + ic('shield') + 'Consulte o veterinário</p>';
@@ -2162,8 +2164,8 @@ function renderAgain() {
   for (const o of myOrders()) for (const i of o.items) { const k = i.pid + ':' + i.vi, p = prodById(i.pid); if (!p || !p.active || seenK.has(k) || !p.vars[i.vi]) continue; seenK.add(k); list.push([p, i.vi, i.kg ? i.qty : i.qty, o]); }
   $('againSec').hidden = !list.length;
   $('again').innerHTML = list.slice(0, 8).map(([p, vi, q, o]) => { const v = p.vars[vi], c = catOf(p.cat);
-    return '<div class="agcard"><a class="agimg pimg c-' + c.id + '" href="#/p/' + p.id + '">' + (p.img ? '<img src="' + p.img + '" alt="" loading="lazy">' : ic(v.granel ? 'scale' : c.ic)) + '</a><div class="agt"><b>' + esc(nm(p.name)) + '</b><small>' + (v.granel ? 'a granel' : esc(v.label)) + ' · ' + brl(priceOf(p, vi)) + (v.granel ? '/kg' : '') + '</small><small class="when">Pedido nº ' + pad(o.n) + ' · ' + dt(o.at).split(/[ ,]/)[0] + '</small></div>' +
-      '<button type="button" class="agbtn" data-again="' + p.id + ':' + vi + ':' + q + '">' + ic('repeat') + 'Pedir de novo</button></div>'; }).join('');
+    return '<div class="agcard"><a class="agimg pimg c-' + c.id + '" href="#/p/' + esc(p.id) + '">' + (p.img ? '<img src="' + safeUrl(p.img) + '" alt="" loading="lazy">' : ic(v.granel ? 'scale' : c.ic)) + '</a><div class="agt"><b>' + esc(nm(p.name)) + '</b><small>' + (v.granel ? 'a granel' : esc(v.label)) + ' · ' + brl(priceOf(p, vi)) + (v.granel ? '/kg' : '') + '</small><small class="when">Pedido nº ' + pad(o.n) + ' · ' + dt(o.at).split(/[ ,]/)[0] + '</small></div>' +
+      '<button type="button" class="agbtn" data-again="' + esc(p.id) + ':' + vi + ':' + q + '">' + ic('repeat') + 'Pedir de novo</button></div>'; }).join('');
 }
 $('again').addEventListener('click', e => { const b = e.target.closest('[data-again]'); if (!b) return; const [id, vi, q] = b.dataset.again.split(':'); const p = prodById(id); if (p) addToCart(p, +vi, +q || 1); });
 function renderHome() {
@@ -2240,7 +2242,7 @@ function addToCart(p, vi, qty, quiet = false) {
   saveCart(); sound('add');
   if (!$('feedback').classList.contains('error')) feedback(qtyTxt(p, vi, qty) + ' ' + nm(p.name) + (isG(p, vi) ? ' (a granel)' : '') + ' adicionado');
   ui.qty[p.id] = 0;
-  if (page === 'prod' && document.querySelector('#prodDetail .prod[data-id="' + p.id + '"]')) {
+  if (page === 'prod' && document.querySelector('#prodDetail .prod[data-id="' + esc(p.id) + '"]')) {
     const back = hasGranel(p) && !p.vars.some(x => !x.granel) ? 'granel' : p.cat;
     setTimeout(() => { if (page === 'prod') goBackOr('#/c/' + back); }, 450);
     return qty;
@@ -2385,7 +2387,7 @@ async function orsDistance(addrText) {
 let brandQ = '';
 function renderBrands() {
   const M = cfg.marcas || [];
-  const one = (m, i, hid) => '<button type="button" class="brand' + (m.img ? ' hasimg' : '') + '" data-brand="' + i + '" title="Ver produtos ' + esc(m.nome) + '"' + (hid ? ' tabindex="-1" aria-hidden="true"' : '') + '>' + (m.img ? '<img src="' + m.img + '" alt="' + esc(m.nome) + '" loading="lazy" decoding="async">' : '<span>' + esc(m.nome) + '</span>') + '</button>';
+  const one = (m, i, hid) => '<button type="button" class="brand' + (m.img ? ' hasimg' : '') + '" data-brand="' + i + '" title="Ver produtos ' + esc(m.nome) + '"' + (hid ? ' tabindex="-1" aria-hidden="true"' : '') + '>' + (m.img ? '<img src="' + safeUrl(m.img) + '" alt="' + esc(m.nome) + '" loading="lazy" decoding="async">' : '<span>' + esc(m.nome) + '</span>') + '</button>';
   const anim = cfg.anim !== false && !matchMedia('(prefers-reduced-motion: reduce)').matches && M.length > 1;
   $('footBrands').innerHTML = M.length ? '<div class="brands"><h3>Marcas que trabalhamos</h3><div class="brow' + (anim ? ' run' : '') + '" id="brow"><div class="btrack" style="--dur:' + Math.max(16, M.length * 3.2) + 's">' + M.map((m, i) => one(m, i)).join('') + (anim ? M.map((m, i) => one(m, i, true)).join('') : '') + '</div></div></div>' : '';
   const r = $('brow'); if (r && !anim) enableDrag(r);
@@ -2397,7 +2399,7 @@ $('footBrands').addEventListener('click', e => {
 });
 let editMarcas = [], bFotoIdx = -1;
 function renderBEdit() {
-  $('bEdit').innerHTML = editMarcas.map((m, i) => '<div class="brow2" data-i="' + i + '"><div class="bth">' + (m.img ? '<img src="' + m.img + '" alt="">' : '<span>' + esc((m.nome || '?').slice(0, 2)) + '</span>') + '</div>' +
+  $('bEdit').innerHTML = editMarcas.map((m, i) => '<div class="brow2" data-i="' + i + '"><div class="bth">' + (m.img ? '<img src="' + safeUrl(m.img) + '" alt="">' : '<span>' + esc((m.nome || '?').slice(0, 2)) + '</span>') + '</div>' +
     '<input data-b="nome" maxlength="40" value="' + esc(m.nome) + '" placeholder="Nome da marca" aria-label="Nome da marca">' +
     '<button type="button" class="mini" data-b="foto">' + ic('image') + (m.img ? 'Trocar logo' : 'Colocar logo') + '</button>' +
     (m.img ? '<button type="button" class="mini ghost" data-b="semfoto" title="Tirar logo">Tirar logo</button>' : '') +
@@ -2641,7 +2643,7 @@ function renderExtras() {
   else if ($('oProg').checked && cfg.progDesc > 0) $('progFrom').hidden = false, $('progFrom').innerHTML = ic('repeat') + ' A compra de hoje é pelo preço normal. O desconto de <b>' + pctTxt(cfg.progDesc) + '</b> começa na primeira reposição programada.';
   const ds = [...new Map(cart.map(c => prodById(c.pid)).filter(p => p && p.dose > 0).map(p => [p.id, p])).values()];
   const keep = new Set([...$('doseBox').querySelectorAll('input[data-dose]:not(:checked)')].map(i => i.dataset.dose));
-  $('doseBox').innerHTML = ds.length ? '<small style="display:block;margin-top:.6rem">Quer que a gente lembre da próxima dose?</small>' + ds.map(p => '<label class="chk"><input type="checkbox" data-dose="' + p.id + '"' + (keep.has(p.id) ? '' : ' checked') + '>' + esc(p.name) + ': lembrar em ' + p.dose + ' dias (' + dShort(addDays(new Date(), p.dose)) + ')</label>').join('') : '';
+  $('doseBox').innerHTML = ds.length ? '<small style="display:block;margin-top:.6rem">Quer que a gente lembre da próxima dose?</small>' + ds.map(p => '<label class="chk"><input type="checkbox" data-dose="' + esc(p.id) + '"' + (keep.has(p.id) ? '' : ' checked') + '>' + esc(p.name) + ': lembrar em ' + p.dose + ' dias (' + dShort(addDays(new Date(), p.dose)) + ')</label>').join('') : '';
 }
 $('oProg').addEventListener('change', () => { renderExtras(); updateCheckout(); });
 function updateCheckout() {
@@ -3306,7 +3308,7 @@ function renderProdTable() {
     const prices = (sz.length ? sz : p.vars).map(x => x.price), lo = Math.min(...prices), hi = Math.max(...prices);
     const st = p.vars.every(hasStock) ? '<span class="muted">Sem controle</span>' : soldOut(p) ? '<span class="badge r">Esgotado</span>' : p.vars.map(x => hasStock(x) ? '' : esc(x.label) + ': ' + (x.granel ? kgTxt(x.stock) : x.stock)).filter(Boolean).join('<br>');
     const free = p.vars.some((_, i) => bigBag(p, i));
-    h += '<tr data-id="' + p.id + '"' + (p.active ? '' : ' class="hid"') + '><td><div class="thumb">' + (p.img ? '<img src="' + p.img + '" alt="">' : ic(!sz.length ? 'scale' : catOf(p.cat).ic)) + '</div></td>';
+    h += '<tr data-id="' + esc(p.id) + '"' + (p.active ? '' : ' class="hid"') + '><td><div class="thumb">' + (p.img ? '<img src="' + safeUrl(p.img) + '" alt="">' : ic(!sz.length ? 'scale' : catOf(p.cat).ic)) + '</div></td>';
     h += '<td><strong>' + esc(p.name) + '</strong>' + (p.active ? '' : ' <span class="badge">Oculto</span>') + (inBf(p) ? ' <span class="badge k">Black Friday</span>' : '') + (free ? ' <span class="badge g">Frete grátis</span>' : '') + '<br><small>' + [sz.length ? sz.length + (sz.length === 1 ? ' tamanho' : ' tamanhos') : '', gv ? 'a granel' : ''].filter(Boolean).join(' + ') + '</small></td>';
     h += '<td class="hm">' + catOf(p.cat).nome + '</td><td class="hm">' + PETS[p.pet] + '</td><td>' + (!sz.length ? brl(gv.price) + '/kg' : (lo === hi ? brl(lo) : brl(lo) + ' a ' + brl(hi)) + (gv ? '<br><small>granel ' + brl(gv.price) + '/kg</small>' : '')) + '</td><td class="hm"><small>' + st + '</small></td>';
     h += '<td class="x"><button type="button" class="mini" data-act="edit">' + ic('edit') + ' Editar</button> <button type="button" class="mini ghost" data-act="toggle" title="' + (p.active ? 'Ocultar da loja' : 'Mostrar na loja') + '">' + ic(p.active ? 'eyeoff' : 'eye') + '</button> <button type="button" class="mini ghost" data-act="dup" title="Duplicar">' + ic('copy') + '</button> <button type="button" class="mini ghost danger" data-act="del" title="Excluir">' + ic('trash') + '</button></td></tr>';
@@ -3443,7 +3445,7 @@ function openProd(p) {
   $('prodDialog').showModal(); $('pNome').focus();
 }
 function showThumb() {
-  $('pThumb').innerHTML = editImg ? '<img src="' + editImg + '" alt="">' : ic(catOf($('pCat').value).ic);
+  $('pThumb').innerHTML = editImg ? '<img src="' + safeUrl(editImg) + '" alt="">' : ic(catOf($('pCat').value).ic);
   $('pFotoDel').hidden = !editImg;
 }
 $('pCat').addEventListener('change', showThumb);

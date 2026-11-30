@@ -1,13 +1,32 @@
 // Função "pedido": calcula a distância (com a chave guardada no servidor) e cria o pedido.
 // O banco recalcula preço, estoque, desconto e frete; o navegador só manda o que o cliente escolheu.
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 
-const cors = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+// CORS: só o site da loja (e o computador de testes) pode chamar esta função pelo navegador
+const SITE = 'https://mauroracoespsm-crypto.github.io';
+const okOrigin = (o: string) => o === SITE || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
+let cors: Record<string, string> = {};
+const setCors = (req: Request) => {
+  const o = req.headers.get('origin') || '';
+  cors = {
+    'Access-Control-Allow-Origin': okOrigin(o) ? o : SITE,
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Max-Age': '86400',
+    'Vary': 'Origin',
+  };
 };
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' } });
+
+// limite de tentativas (rate limit): guarda só um resumo (hash) do IP/aparelho, nunca o IP em si
+const sha = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('mauro:' + s)))).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+const ipOf = (req: Request) => (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || req.headers.get('cf-connecting-ip') || 'sem-ip';
+async function allowed(key: string, max: number, secs: number) {
+  const { data, error } = await sb.rpc('rate_ok', { p_key: await sha(key), p_max: max, p_secs: secs });
+  if (error) { console.error('rate_ok', error.message); return true; } // se o limitador falhar, não derruba a venda
+  return data !== false;
+}
+const log = (ev: string, extra: Record<string, unknown> = {}) => console.log(JSON.stringify({ ev, ...extra }));
 const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 
 const norm = (s: string) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -51,21 +70,30 @@ async function distance(addr: string): Promise<{ status: string; km?: number; la
 async function cityOf() { const { data } = await sb.from('settings').select('data').eq('id', 1).single(); return String(data?.data?.cidade || ''); }
 
 Deno.serve(async (req) => {
+  setCors(req);
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'Método inválido.' }, 405);
+  const origin = req.headers.get('origin');
+  if (origin && !okOrigin(origin)) { log('origem_bloqueada', { origin }); return json({ error: 'Origem não permitida.' }, 403); }
+  if (Number(req.headers.get('content-length') || 0) > 50000) return json({ error: 'Pedido grande demais.' }, 413);
   let body: any;
-  try { body = await req.json(); } catch { return json({ error: 'Pedido inválido.' }, 400); }
+  try { const raw = await req.text(); if (raw.length > 50000) return json({ error: 'Pedido grande demais.' }, 413); body = JSON.parse(raw); } catch { return json({ error: 'Pedido inválido.' }, 400); }
+  if (!body || typeof body !== 'object') return json({ error: 'Pedido inválido.' }, 400);
+  const ip = ipOf(req);
   try {
     if (body.action === 'quote') {
       const end = String(body.end || '').slice(0, 120).trim(), bairro = String(body.bairro || '').slice(0, 60).trim();
       if (end.length < 4) return json({ status: 'idle' });
+      if (!await allowed('q:' + ip, 40, 600)) { log('limite_frete'); return json({ status: 'erro', label: 'Muitas consultas seguidas. Espere alguns minutos.' }, 429); }
       const city = await cityOf();
       return json(await distance(end + (bairro ? ', ' + bairro : '') + (city ? ', ' + city : '')));
     }
     if (body.action === 'order') {
       const token = String(body.token || '');
       if (token.length < 24 || token.length > 200) return json({ error: 'Aparelho inválido. Recarregue a página.' }, 400);
+      if (!await allowed('o:' + ip, 8, 3600) || !await allowed('d:' + token, 5, 3600)) { log('limite_pedidos'); return json({ error: 'Muitos pedidos em pouco tempo. Espere um pouco ou chame a loja no WhatsApp.' }, 429); }
       const o = body.order || {};
+      if (typeof o !== 'object' || Array.isArray(o)) return json({ error: 'Pedido inválido.' }, 400);
       let km: number | null = null, dist: any = null;
       if (o.mode === 'entrega') {
         const city = await cityOf();
@@ -73,7 +101,8 @@ Deno.serve(async (req) => {
         if (dist.status === 'ok') km = dist.km;
       }
       const { data, error } = await sb.rpc('place_order', { p_token: token, p: o, p_km: km });
-      if (error) return json({ error: 'Não foi possível registrar o pedido agora. Tente de novo.' }, 500);
+      if (error) { console.error('place_order', error.message); return json({ error: 'Não foi possível registrar o pedido agora. Tente de novo.' }, 500); }
+      if (data?.order?.n) log('pedido_criado', { n: data.order.n });
       // cliente com conta (Google ou e-mail): liga o pedido à conta dele
       const auth = req.headers.get('authorization') || '';
       if (data?.order?.n && auth.startsWith('Bearer ')) {
@@ -87,7 +116,8 @@ Deno.serve(async (req) => {
       return json({ ...data, dist });
     }
     return json({ error: 'Ação inválida.' }, 400);
-  } catch (_e) {
+  } catch (e) {
+    console.error('erro', (e as Error).message);
     return json({ error: 'Erro no servidor. Tente de novo.' }, 500);
   }
 });

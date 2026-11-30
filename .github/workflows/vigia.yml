@@ -1,0 +1,35 @@
+# Vigia diária da loja: confere se o site está no ar, se nenhum segredo vazou no index.html
+# e se a biblioteca do Supabase no jsdelivr continua igual (integridade). Se algo falhar, o GitHub manda e-mail ao dono.
+name: Vigia da loja
+on:
+  schedule:
+    - cron: '17 10 * * *'   # todo dia, 7h17 de Brasília
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  vigia:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nenhum segredo no site
+        run: |
+          if grep -nE "service_role|sb_secret_|SUPABASE_SERVICE_ROLE_KEY|xkeysib-|GOCSPX-" index.html src.html online/build.py; then
+            echo "::error::Possível segredo no código publicado"; exit 1; fi
+      - name: Biblioteca do Supabase sem alteração (SRI)
+        run: |
+          esperado=$(grep -oE "SB_JS_SRI = '[^']+'" online/build.py | cut -d"'" -f2)
+          real="sha384-$(curl -fsSL https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js | openssl dgst -sha384 -binary | openssl base64 -A)"
+          [ "$esperado" = "$real" ] || { echo "::error::Hash mudou: $real"; exit 1; }
+      - name: Site no ar
+        if: github.event_name != 'push'
+        run: |
+          curl -fsS -o /tmp/site.html -w "%{http_code}\n" https://mauroracoespsm-crypto.github.io/vendas/
+          grep -q "Mauro" /tmp/site.html
+      - name: Função de pedido respondendo
+        if: github.event_name != 'push'
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" -X OPTIONS -H "Origin: https://mauroracoespsm-crypto.github.io" https://enjzzwhjvgxiihmteuyu.supabase.co/functions/v1/pedido)
+          echo "pedido: $code"; [ "$code" = "200" ]
