@@ -154,7 +154,7 @@ main iframe.on { visibility:visible; }
   const sess = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch { return null; } };
   let nst = {st:'off', msg:''};
   const TXT = {ok:'Nuvem ligada', sync:'Sincronizando...', offline:'Sem internet', erro:'Nuvem com erro', off:'Ligar nuvem'};
-  window.mauroNuvem = o => { nst = o; nv.dataset.st = sess() ? o.st : 'off'; nv.querySelector('span').textContent = sess() ? (o.pend ? 'Enviando ' + o.pend + '...' : TXT[o.st] || 'Nuvem') : TXT.off; if (!nvp.hidden) painel(); };
+  window.mauroNuvem = o => { nst = o; nv.dataset.st = sess() ? o.st : 'off'; nv.querySelector('span').textContent = sess() ? (o.pend && (o.st === 'ok' || o.st === 'sync') ? 'Enviando ' + o.pend + '...' : TXT[o.st] || 'Nuvem') : TXT.off; if (!nvp.hidden) painel(); };
   try { const o = JSON.parse(localStorage.getItem('mauro.nuvem.status')); if (o) window.mauroNuvem(o); else window.mauroNuvem(nst); } catch { window.mauroNuvem(nst); }
   const pdvWin = () => { try { return frames.pdv && frames.pdv.contentWindow; } catch { return null; } };
   function painel(erro) {

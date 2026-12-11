@@ -345,7 +345,7 @@
       else if (!navigator.onLine || /fetch|network|rede/i.test(e.message)) status('offline', 'Sem internet. As vendas ficam guardadas e sobem quando a internet voltar.');
       else { status('erro', 'Não foi possível sincronizar agora. Tentando de novo...'); console.warn('nuvem:', e); }
       falhas++;
-    } finally { busy = false; }
+    } finally { busy = false; if (st !== 'ok' && st !== 'sync') { pend = 0; status(); } }
     if (again) { again = false; return agenda(300); }
     agenda(falhas ? Math.min(30000, 3000 * falhas) : (document.hidden ? 20000 : 4000));
   }
