@@ -172,9 +172,11 @@ main iframe.on { visibility:visible; }
       };
     } else {
       nvp.innerHTML = '<h3>Ligar a nuvem do PDV</h3><p>Entre com o e-mail da loja. Faça isso uma vez em cada computador e tablet: depois, toda venda, entrada e mudança de estoque aparece em todos.</p>' +
-        '<form id="nvF"><label>E-mail<input id="nvE" type="email" autocomplete="username" required></label><label>Senha<input id="nvS" type="password" autocomplete="current-password" required></label>' +
+        '<form id="nvF" autocomplete="off"><label>E-mail<input id="nvE" name="nv-email-' + Date.now() + '" type="email" autocomplete="off" readonly required></label><label>Senha<input id="nvS" name="nv-senha-' + Date.now() + '" type="password" autocomplete="new-password" readonly required></label>' +
         (erro ? '<div class="err">' + esc(erro) + '</div>' : '') + '<div class="row"><button class="pri" id="nvOk">Entrar</button><button type="button" id="nvX">Fechar</button></div></form>';
       nvp.querySelector('#nvX').onclick = () => { nvp.hidden = true; };
+      for (const i of nvp.querySelectorAll('#nvE, #nvS')) { i.value = ''; const livre = () => i.removeAttribute('readonly'); i.addEventListener('focus', livre); i.addEventListener('pointerdown', livre); }
+      setTimeout(() => { for (const i of nvp.querySelectorAll('#nvE, #nvS')) if (i.hasAttribute('readonly')) i.value = ''; }, 300);
       nvp.querySelector('#nvF').onsubmit = async e => {
         e.preventDefault(); const b = nvp.querySelector('#nvOk'); b.disabled = true; b.textContent = 'Entrando...';
         try {
