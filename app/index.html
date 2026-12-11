@@ -41,6 +41,23 @@ nav kbd { font:600 11px/1 inherit; font-family:inherit; color:rgba(255,255,255,.
 #install { display:none; border:0; border-radius:8px; background:var(--yellow); color:var(--blue); font:700 13px/1 inherit;
   font-family:inherit; padding:9px 12px; cursor:pointer; }
 #install.show { display:block; }
+#nv { -webkit-app-region:no-drag; display:flex; align-items:center; gap:7px; border:1px solid rgba(255,255,255,.25); background:rgba(255,255,255,.08);
+  color:#fff; border-radius:8px; padding:7px 11px; font:700 13px/1 inherit; font-family:inherit; cursor:pointer; }
+#nv:hover { background:rgba(255,255,255,.16); }
+#nv i { width:8px; height:8px; border-radius:50%; background:#aab; flex:none; }
+#nv[data-st=ok] i { background:#3ddc84; } #nv[data-st=sync] i { background:var(--yellow); }
+#nv[data-st=offline] i, #nv[data-st=erro] i { background:#ff6b6b; }
+#nvp { position:fixed; top:calc(var(--bar) + env(safe-area-inset-top) + 8px); right:12px; width:330px; max-width:calc(100vw - 24px); z-index:9;
+  background:#fff; color:#162042; border-radius:14px; box-shadow:0 12px 40px rgba(10,16,80,.3); padding:18px; font-size:14px; }
+#nvp[hidden] { display:none; }
+#nvp h3 { margin:0 0 6px; font-size:16px; } #nvp p { margin:0 0 12px; color:#526079; line-height:1.4; }
+#nvp label { display:block; font-weight:700; margin:10px 0 4px; }
+#nvp input { width:100%; padding:10px 12px; border:1px solid #dce1ec; border-radius:9px; font:inherit; }
+#nvp .row { display:flex; gap:8px; margin-top:14px; }
+#nvp button { border:0; border-radius:9px; padding:10px 14px; font:700 14px/1 inherit; font-family:inherit; cursor:pointer; background:#eef0f8; color:#172187; }
+#nvp button.pri { background:#172187; color:#fff; flex:1; }
+#nvp .err { color:#a42635; font-weight:700; margin-top:10px; }
+#nvp .ok { color:#14613d; font-weight:700; }
 main { position:fixed; inset:calc(var(--bar) + env(safe-area-inset-top)) 0 0 0; }
 main iframe { position:absolute; inset:0; width:100%; height:100%; border:0; background:#f3f4fa; visibility:hidden; }
 main iframe.on { visibility:visible; }
@@ -66,10 +83,12 @@ main iframe.on { visibility:visible; }
   <div class="spacer"></div>
   <div class="right">
     <button id="install" type="button">Instalar app</button>
+    <button id="nv" type="button" data-st="off" title="Nuvem do PDV: deixa todos os aparelhos iguais"><i></i><span>Nuvem</span></button>
     <div id="net"><span>Online</span></div>
   </div>
 </header>
 <main id="frames"></main>
+<div id="nvp" hidden role="dialog" aria-label="Nuvem do PDV"></div>
 <script>
 (() => {
   const TABS = { pdv: 'pdv.html', entregas: 'entregas.html' };
@@ -83,7 +102,7 @@ main iframe.on { visibility:visible; }
     const f = document.createElement('iframe');
     f.src = TABS[tab];
     f.title = NAMES[tab];
-    f.addEventListener('load', () => hookKeys(f));
+    f.addEventListener('load', () => { hookKeys(f); if (tab === 'pdv') injectNuvem(f); });
     main.appendChild(f);
     return frames[tab] = f;
   }
@@ -101,6 +120,9 @@ main iframe.on { visibility:visible; }
     if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === '1' || e.key === '2')) {
       e.preventDefault(); show(e.key === '1' ? 'pdv' : 'entregas', true);
     }
+  }
+  function injectNuvem(f) {
+    try { const d = f.contentDocument; if (!d || f.contentWindow.__mauroNuvem) return; const sc = d.createElement('script'); sc.src = 'pdv-nuvem.js?v=1'; d.body.appendChild(sc); } catch (e) { console.warn(e); }
   }
   function hookKeys(f) { try { f.contentWindow.addEventListener('keydown', onKey, true); } catch {} }
 
@@ -123,6 +145,54 @@ main iframe.on { visibility:visible; }
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; btn.classList.add('show'); });
   btn.addEventListener('click', async () => { if (!ask) return; ask.prompt(); await ask.userChoice; ask = null; btn.classList.remove('show'); });
   addEventListener('appinstalled', () => btn.classList.remove('show'));
+
+
+  /* ===== Nuvem do PDV ===== */
+  const SB = 'https://enjzzwhjvgxiihmteuyu.supabase.co', KEY = 'sb_publishable_nfrKVSYJD-rK8gltOxMVDA_wS-Nh5-Y', SESS = 'mauro.nuvem.sessao';
+  const nv = document.getElementById('nv'), nvp = document.getElementById('nvp');
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'})[c]);
+  const sess = () => { try { return JSON.parse(localStorage.getItem(SESS)); } catch { return null; } };
+  let nst = {st:'off', msg:''};
+  const TXT = {ok:'Nuvem ligada', sync:'Sincronizando...', offline:'Sem internet', erro:'Nuvem com erro', off:'Ligar nuvem'};
+  window.mauroNuvem = o => { nst = o; nv.dataset.st = sess() ? o.st : 'off'; nv.querySelector('span').textContent = sess() ? (o.pend ? 'Enviando ' + o.pend + '...' : TXT[o.st] || 'Nuvem') : TXT.off; if (!nvp.hidden) painel(); };
+  try { const o = JSON.parse(localStorage.getItem('mauro.nuvem.status')); if (o) window.mauroNuvem(o); else window.mauroNuvem(nst); } catch { window.mauroNuvem(nst); }
+  const pdvWin = () => { try { return frames.pdv && frames.pdv.contentWindow; } catch { return null; } };
+  function painel(erro) {
+    const s = sess();
+    if (s) {
+      const quando = nst.last ? new Date(nst.last).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}) : '';
+      nvp.innerHTML = '<h3>Nuvem do PDV</h3><p>Vendas, produtos, estoque e caixa ficam iguais em todos os aparelhos conectados com este e-mail.</p>' +
+        '<p class="' + (nst.st === 'ok' ? 'ok' : nst.st === 'erro' ? 'err' : '') + '">' + esc(nst.st === 'ok' ? 'Tudo sincronizado' + (quando ? ' às ' + quando : '') + '.' : nst.msg || TXT[nst.st] || '') + '</p>' +
+        '<p>Conectado como <b>' + esc(s.email || '') + '</b></p><div class="row"><button type="button" class="pri" id="nvAgora">Sincronizar agora</button><button type="button" id="nvSair">Sair</button></div>';
+      nvp.querySelector('#nvAgora').onclick = () => { const w = pdvWin(); if (w && w.mauroNuvemAgora) w.mauroNuvemAgora(); };
+      nvp.querySelector('#nvSair').onclick = async () => {
+        if (!confirm('Desligar a nuvem neste aparelho? Os dados continuam aqui, mas deixam de ficar iguais aos outros aparelhos.')) return;
+        const w = pdvWin(); if (w && w.mauroNuvemSair) await w.mauroNuvemSair(); else localStorage.removeItem(SESS);
+        window.mauroNuvem({st:'off', msg:''}); painel();
+      };
+    } else {
+      nvp.innerHTML = '<h3>Ligar a nuvem do PDV</h3><p>Entre com o e-mail da loja. Faça isso uma vez em cada computador e tablet: depois, toda venda, entrada e mudança de estoque aparece em todos.</p>' +
+        '<form id="nvF"><label>E-mail<input id="nvE" type="email" autocomplete="username" required></label><label>Senha<input id="nvS" type="password" autocomplete="current-password" required></label>' +
+        (erro ? '<div class="err">' + esc(erro) + '</div>' : '') + '<div class="row"><button class="pri" id="nvOk">Entrar</button><button type="button" id="nvX">Fechar</button></div></form>';
+      nvp.querySelector('#nvX').onclick = () => { nvp.hidden = true; };
+      nvp.querySelector('#nvF').onsubmit = async e => {
+        e.preventDefault(); const b = nvp.querySelector('#nvOk'); b.disabled = true; b.textContent = 'Entrando...';
+        try {
+          const r = await fetch(SB + '/auth/v1/token?grant_type=password', {method:'POST', headers:{apikey:KEY, 'Content-Type':'application/json'}, body:JSON.stringify({email:nvp.querySelector('#nvE').value.trim(), password:nvp.querySelector('#nvS').value})});
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok) throw Error(/confirm/i.test(j.msg || j.error_description || '') ? 'Confirme o e-mail antes de entrar.' : 'E-mail ou senha errados.');
+          const ok = await fetch(SB + '/rest/v1/rpc/pdv_ok', {method:'POST', headers:{apikey:KEY, Authorization:'Bearer ' + j.access_token, 'Content-Type':'application/json'}, body:'{}'}).then(x => x.json()).catch(() => false);
+          if (ok !== true) throw Error('Este e-mail não tem acesso ao PDV na nuvem.');
+          localStorage.setItem(SESS, JSON.stringify({access_token:j.access_token, refresh_token:j.refresh_token, expires_at:j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600), email:j.user && j.user.email}));
+          window.mauroNuvem({st:'sync', msg:''}); show('pdv', false);
+          const w = pdvWin(); if (w && w.mauroNuvemAgora) w.mauroNuvemAgora();
+          painel();
+        } catch (err) { painel(/fetch|network/i.test(err.message) ? 'Sem internet. Tente de novo.' : err.message); }
+      };
+    }
+  }
+  nv.addEventListener('click', () => { nvp.hidden = !nvp.hidden; if (!nvp.hidden) painel(); });
+  document.addEventListener('click', e => { if (!nvp.hidden && !nvp.contains(e.target) && !nv.contains(e.target)) nvp.hidden = true; });
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js');
 })();
