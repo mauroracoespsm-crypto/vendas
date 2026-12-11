@@ -1,6 +1,6 @@
 // Guarda o app no aparelho para abrir mesmo sem internet.
 // Sempre tenta a versão nova primeiro; sem internet, usa a cópia guardada.
-const CACHE = 'mauro-sistema-v2';
+const CACHE = 'mauro-sistema-v3';
 const FILES = ['./', 'index.html', 'pdv.html', 'entregas.html', 'manifest.webmanifest',
   'pdv-nuvem.js', 'logo.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png'];
 
