@@ -58,6 +58,10 @@ nav kbd { font:600 11px/1 inherit; font-family:inherit; color:rgba(255,255,255,.
 #nvp button.pri { background:#172187; color:#fff; flex:1; }
 #nvp .err { color:#a42635; font-weight:700; margin-top:10px; }
 #nvp .ok { color:#14613d; font-weight:700; }
+#nvp .gbtn { width:100%; display:flex; align-items:center; justify-content:center; gap:10px; background:#fff; color:#1f1f1f; border:1px solid #c9cdd8; margin-top:4px; }
+#nvp .gbtn:hover { background:#f6f7fb; }
+#nvp .ou { display:flex; align-items:center; gap:10px; color:#8a93a8; font-size:12px; margin:14px 0 2px; }
+#nvp .ou::before, #nvp .ou::after { content:""; flex:1; height:1px; background:#dce1ec; }
 main { position:fixed; inset:calc(var(--bar) + env(safe-area-inset-top)) 0 0 0; }
 main iframe { position:absolute; inset:0; width:100%; height:100%; border:0; background:#f3f4fa; visibility:hidden; }
 main iframe.on { visibility:visible; }
@@ -171,10 +175,13 @@ main iframe.on { visibility:visible; }
         window.mauroNuvem({st:'off', msg:''}); painel();
       };
     } else {
-      nvp.innerHTML = '<h3>Ligar a nuvem do PDV</h3><p>Entre com o e-mail da loja. Faça isso uma vez em cada computador e tablet: depois, toda venda, entrada e mudança de estoque aparece em todos.</p>' +
+      nvp.innerHTML = '<h3>Ligar a nuvem do PDV</h3><p>Entre uma vez em cada computador e tablet. O aparelho fica lembrado: toda venda, entrada e mudança de estoque aparece em todos, sozinha.</p>' +
+        '<button type="button" class="gbtn" id="nvG"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Entrar com Google</button>' +
+        '<div class="ou">ou com e-mail e senha</div>' +
         '<form id="nvF" autocomplete="off"><label>E-mail<input id="nvE" name="nv-email-' + Date.now() + '" type="email" autocomplete="off" readonly required></label><label>Senha<input id="nvS" name="nv-senha-' + Date.now() + '" type="password" autocomplete="new-password" readonly required></label>' +
         (erro ? '<div class="err">' + esc(erro) + '</div>' : '') + '<div class="row"><button class="pri" id="nvOk">Entrar</button><button type="button" id="nvX">Fechar</button></div></form>';
       nvp.querySelector('#nvX').onclick = () => { nvp.hidden = true; };
+      nvp.querySelector('#nvG').onclick = entrarGoogle;
       for (const i of nvp.querySelectorAll('#nvE, #nvS')) { i.value = ''; const livre = () => i.removeAttribute('readonly'); i.addEventListener('focus', livre); i.addEventListener('pointerdown', livre); }
       setTimeout(() => { for (const i of nvp.querySelectorAll('#nvE, #nvS')) if (i.hasAttribute('readonly')) i.value = ''; }, 300);
       nvp.querySelector('#nvF').onsubmit = async e => {
@@ -193,6 +200,38 @@ main iframe.on { visibility:visible; }
       };
     }
   }
+  const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const volta = () => location.origin + location.pathname;
+  async function entrarGoogle() {
+    try {
+      const v = b64u(crypto.getRandomValues(new Uint8Array(48)));
+      const ch = b64u(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
+      localStorage.setItem('mauro.nuvem.pkce', v);
+      location.href = SB + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(volta()) + '&code_challenge=' + ch + '&code_challenge_method=s256';
+    } catch (e) { painel('Não foi possível abrir o Google. Tente de novo.'); }
+  }
+  async function guardaSessao(j) {
+    const ok = await fetch(SB + '/rest/v1/rpc/pdv_ok', {method:'POST', headers:{apikey:KEY, Authorization:'Bearer ' + j.access_token, 'Content-Type':'application/json'}, body:'{}'}).then(x => x.json()).catch(() => false);
+    if (ok !== true) throw Error('Este e-mail (' + ((j.user && j.user.email) || '') + ') não tem acesso ao PDV na nuvem.');
+    localStorage.setItem(SESS, JSON.stringify({access_token:j.access_token, refresh_token:j.refresh_token, expires_at:j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600), email:j.user && j.user.email}));
+    window.mauroNuvem({st:'sync', msg:''});
+    const w = pdvWin(); if (w && w.mauroNuvemAgora) w.mauroNuvemAgora();
+  }
+  (async () => {   // voltando do Google
+    const u = new URL(location.href), code = u.searchParams.get('code'), err = u.searchParams.get('error_description');
+    if (!code && !err) return;
+    history.replaceState(null, '', volta() + location.hash);
+    nvp.hidden = false;
+    if (err) return painel('O Google não liberou a entrada: ' + err);
+    const v = localStorage.getItem('mauro.nuvem.pkce'); localStorage.removeItem('mauro.nuvem.pkce');
+    try {
+      if (!v) throw Error('Tente entrar com o Google de novo.');
+      const r = await fetch(SB + '/auth/v1/token?grant_type=pkce', {method:'POST', headers:{apikey:KEY, 'Content-Type':'application/json'}, body:JSON.stringify({auth_code:code, code_verifier:v})});
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw Error('Não foi possível entrar com o Google. Tente de novo.');
+      await guardaSessao(j); show('pdv', false); painel();
+    } catch (e) { painel(/fetch|network/i.test(e.message) ? 'Sem internet. Tente de novo.' : e.message); }
+  })();
   nv.addEventListener('click', () => { nvp.hidden = !nvp.hidden; if (!nvp.hidden) painel(); });
   document.addEventListener('click', e => { if (!nvp.hidden && !nvp.contains(e.target) && !nv.contains(e.target)) nvp.hidden = true; });
 
