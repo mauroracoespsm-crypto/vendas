@@ -126,6 +126,7 @@ main iframe.on { visibility:visible; }
     }
   }
   function injectNuvem(f) {
+    try { const d = f.contentDocument; if (!d) return; if (!d.getElementById('mauroTema')) { const l = d.createElement('link'); l.id = 'mauroTema'; l.rel = 'stylesheet'; l.href = 'pdv-tema.css?v=1'; d.head.appendChild(l); } } catch (e) { console.warn(e); }
     try { const d = f.contentDocument; if (!d || f.contentWindow.__mauroNuvem) return; const sc = d.createElement('script'); sc.src = 'pdv-nuvem.js?v=1'; d.body.appendChild(sc); } catch (e) { console.warn(e); }
   }
   function hookKeys(f) { try { f.contentWindow.addEventListener('keydown', onKey, true); } catch {} }
