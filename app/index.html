@@ -106,7 +106,7 @@ main iframe.on { visibility:visible; }
     const f = document.createElement('iframe');
     f.src = TABS[tab];
     f.title = NAMES[tab];
-    f.addEventListener('load', () => { hookKeys(f); if (tab === 'pdv') injectNuvem(f); });
+    f.addEventListener('load', () => { hookKeys(f); if (tab === 'pdv') injectNuvem(f); else injectTema(f, 'entregas-tema.css?v=1'); });
     main.appendChild(f);
     return frames[tab] = f;
   }
@@ -125,8 +125,11 @@ main iframe.on { visibility:visible; }
       e.preventDefault(); show(e.key === '1' ? 'pdv' : 'entregas', true);
     }
   }
+  function injectTema(f, href) {
+    try { const d = f.contentDocument; if (!d || d.getElementById('mauroTema')) return; const l = d.createElement('link'); l.id = 'mauroTema'; l.rel = 'stylesheet'; l.href = href; d.head.appendChild(l); } catch (e) { console.warn(e); }
+  }
   function injectNuvem(f) {
-    try { const d = f.contentDocument; if (!d) return; if (!d.getElementById('mauroTema')) { const l = d.createElement('link'); l.id = 'mauroTema'; l.rel = 'stylesheet'; l.href = 'pdv-tema.css?v=1'; d.head.appendChild(l); } } catch (e) { console.warn(e); }
+    try { const d = f.contentDocument; if (!d) return; if (!d.getElementById('mauroTema')) { const l = d.createElement('link'); l.id = 'mauroTema'; l.rel = 'stylesheet'; l.href = 'pdv-tema.css?v=2'; d.head.appendChild(l); } } catch (e) { console.warn(e); }
     try { const d = f.contentDocument; if (!d || f.contentWindow.__mauroNuvem) return; const sc = d.createElement('script'); sc.src = 'pdv-nuvem.js?v=1'; d.body.appendChild(sc); } catch (e) { console.warn(e); }
   }
   function hookKeys(f) { try { f.contentWindow.addEventListener('keydown', onKey, true); } catch {} }
