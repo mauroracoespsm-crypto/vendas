@@ -74,3 +74,15 @@ body{background:radial-gradient(1200px 600px at 10% 0%,#dfe4ff 0,transparent 60%
 @media screen and (max-width:820px){
 .admshell{grid-template-rows:auto 1fr !important}
 }
+
+/* ===== ícones do menu em traço fino, sem plaquinhas (pedido do dono em 13/12/2026) ===== */
+@media screen and (min-width:821px){
+.asnav button svg.i.fino{width:1.45rem !important;height:1.45rem !important;padding:0 !important;margin:0 .15rem 0 .1rem;background:none !important;box-shadow:none !important;border-radius:0 !important;stroke-width:1.5 !important;color:#dfe4ff !important}
+.asnav button{padding-top:.62rem !important;padding-bottom:.62rem !important}
+.asnav button[aria-current] svg.i.fino{color:var(--blue) !important}
+}
+@media screen and (min-width:821px) and (max-width:1366px){
+.asnav button{padding-top:.55rem !important;padding-bottom:.55rem !important;padding-left:.55rem !important}
+.asnav button svg.i.fino{margin:0 !important}
+}
+@media screen and (max-width:820px){.asnav button svg.i.fino{stroke-width:1.5 !important}}

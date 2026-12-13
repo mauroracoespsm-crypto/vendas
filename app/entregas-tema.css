@@ -55,3 +55,14 @@ nav .dot{margin-right:0 !important}
 body{padding:.75rem .75rem .75rem calc(var(--side) + 1.5rem) !important}
 body>main{border-radius:24px !important;min-height:calc(100vh - 1.5rem) !important}
 }
+
+/* ===== ícones do menu em traço fino, sem plaquinhas (pedido do dono em 13/12/2026) ===== */
+@media screen and (min-width:1000px){
+nav button svg.i.fino{width:1.45rem !important;height:1.45rem !important;padding:0 !important;margin:0 .15rem 0 .1rem;background:none !important;box-shadow:none !important;border-radius:0 !important;stroke-width:1.5 !important;color:#dfe4ff !important}
+nav button{padding-top:.62rem !important;padding-bottom:.62rem !important}
+nav button[aria-current] svg.i.fino{color:var(--blue) !important}
+}
+@media screen and (min-width:1000px) and (max-width:1366px){
+nav button{padding-top:.55rem !important;padding-bottom:.55rem !important;padding-left:.55rem !important}
+nav button svg.i.fino{margin:0 !important}
+}
