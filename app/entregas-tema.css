@@ -39,3 +39,19 @@ nav button[aria-current]{transition:none !important}
 #formCard{border-color:#d5dbff !important}
 }
 nav button[aria-current] svg.i{color:#fff !important}
+
+/* ===== tablet deitado (1000 a 1366 px), igual ao PDV: menu mais estreito e solto da página ===== */
+@media screen and (min-width:1000px) and (max-width:1366px){
+:root{--side:226px}
+header{border-radius:24px !important;border-right:1px solid rgba(255,255,255,.18) !important;top:.75rem !important;bottom:.75rem !important;left:.75rem !important}
+header .wrap{padding:1rem .6rem !important}
+.brand{padding-right:0 !important}
+nav button{border-radius:14px !important;border-right:1px solid rgba(255,255,255,.14) !important;font-size:.9rem !important;gap:.5rem !important;padding:.34rem .55rem .34rem .4rem !important}
+nav button:hover:not([aria-current]){transform:none !important}
+nav button[aria-current]{background:#fff !important;box-shadow:0 6px 16px rgba(0,0,0,.22) !important}
+nav button[aria-current]::before,nav button[aria-current]::after{display:none !important}
+nav button svg.i{width:1.75rem !important;height:1.75rem !important;padding:.36rem !important;border-radius:10px !important}
+nav .dot{margin-right:0 !important}
+body{padding:.75rem .75rem .75rem calc(var(--side) + 1.5rem) !important}
+body>main{border-radius:24px !important;min-height:calc(100vh - 1.5rem) !important}
+}
