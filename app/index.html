@@ -128,7 +128,7 @@ main iframe.on { visibility:visible; }
       /* o tema entra com as transições desligadas e a aba só aparece depois que ele carregou:
          assim não "pisca" o visual antigo nem o menu pela metade */
       const calmo = noTrans(f);
-      const tema = tab === 'pdv' ? injectNuvem(f) : injectTema(f, 'entregas-tema.css?v=2');
+      const tema = tab === 'pdv' ? injectNuvem(f) : injectTema(f, 'entregas-tema.css?v=3');
       injectAnim(f);
       Promise.resolve(tema).then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))).then(() => {
         f.dataset.ok = '1'; if (f.classList.contains('on')) skel(false);
@@ -175,7 +175,7 @@ main iframe.on { visibility:visible; }
     } catch (e) { console.warn(e); }
   }
   function injectNuvem(f) {
-    const pr = injectTema(f, 'pdv-tema.css?v=3');
+    const pr = injectTema(f, 'pdv-tema.css?v=4');
     try { const d = f.contentDocument; if (!d || f.contentWindow.__mauroNuvem) return pr; const sc = d.createElement('script'); sc.src = 'pdv-nuvem.js?v=1'; d.body.appendChild(sc); } catch (e) { console.warn(e); }
     return pr;
   }

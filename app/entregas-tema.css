@@ -32,3 +32,10 @@ header{overflow:hidden}
 }
 /* o item ativo troca na hora (sem esmaecer), para o recorte do menu nunca aparecer pela metade */
 nav button[aria-current]{transition:none !important}
+
+/* cores 60-30-10: o amarelo fica só no que pede ação (Cadastrar entrega) e nos avisos */
+@media screen {
+.metric{border-top-color:#c9d0ff !important}
+#formCard{border-color:#d5dbff !important}
+}
+nav button[aria-current] svg.i{color:#fff !important}

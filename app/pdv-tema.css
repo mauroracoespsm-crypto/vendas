@@ -32,3 +32,12 @@ body{background:radial-gradient(1200px 600px at 10% 0%,#dfe4ff 0,transparent 60%
 }
 /* o item ativo troca na hora (sem esmaecer), para o recorte do menu nunca aparecer pela metade */
 @media screen and (min-width:821px){.asnav button[aria-current]{transition:none !important}}
+
+/* cores 60-30-10: o amarelo fica só no que pede ação (Finalizar venda, Vender, selos de aviso). Granel, troco e edição continuam como a equipe conhece. */
+@media screen {
+.cart{border-color:#d5dbff !important}
+.cart.editing{box-shadow:0 0 0 3px var(--yellow) !important;border-color:var(--yellow) !important}
+.resumo{border-color:#d5dbff !important}
+.ovhi span{color:var(--blue) !important}
+}
+@media screen and (min-width:821px){.asnav button[aria-current] svg.i{color:#fff !important}}

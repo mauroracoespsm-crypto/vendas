@@ -995,6 +995,18 @@ button[data-go]:not(:disabled)::after,#confirmBtn:not(:disabled)::after{content:
 ::view-transition-group(fotoprod){animation-duration:.38s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.25s}
 @media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
+/* ===== cores 60-30-10: 60% fundo claro, 30% azul (organiza), 10% amarelo só no que pede ação ===== */
+.pimg{background:linear-gradient(160deg,rgba(255,255,255,.9),rgba(23,33,135,.07))}
+button.accent,.golink{box-shadow:none}
+.prod.mini .golink,.prod.mini [data-add]{background:#eef1ff;color:var(--blue);border:1px solid #d5dbff;box-shadow:none}
+.prod.mini .golink:hover,.prod.mini [data-add]:hover:not(:disabled){background:#e1e6ff;filter:none}
+.bottomnav a.on{background:#e8ebff;color:var(--blue);box-shadow:none}
+#cartTop{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.28);color:#fff}
+#cartTop:hover:not(:disabled){background:rgba(255,255,255,.24)}
+#cartTop b{background:var(--yellow);color:#1b2354}
+button[data-go]{background:var(--yellow);border-color:var(--yellow);color:#1b2354}
+button[data-go]:hover:not(:disabled){background:#f1cc31;filter:brightness(.95)}
+#prodDetail [data-add]:not(:disabled),button[data-go]:not(:disabled),#coNext,#confirmBtn:not(:disabled),#fab{box-shadow:0 6px 16px rgba(241,204,49,.38)}
 </style>
 </head>
 <body>
