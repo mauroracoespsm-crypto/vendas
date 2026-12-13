@@ -142,7 +142,8 @@ main iframe.on { visibility:visible; }
       /* o tema entra com as transições desligadas e a aba só aparece depois que ele carregou:
          assim não "pisca" o visual antigo nem o menu pela metade */
       const calmo = noTrans(f);
-      const tema = tab === 'pdv' ? injectNuvem(f) : injectTema(f, 'entregas-tema.css?v=4');
+      icones(f, tab);
+      const tema = tab === 'pdv' ? injectNuvem(f) : injectTema(f, 'entregas-tema.css?v=5');
       injectAnim(f);
       Promise.resolve(tema).then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))).then(() => {
         f.dataset.ok = '1'; if (f.classList.contains('on')) skel(false);
@@ -173,6 +174,38 @@ main iframe.on { visibility:visible; }
     if (on) { s.hidden = false; s.classList.remove('out'); }
     else { s.classList.add('out'); setTimeout(() => { if (s.classList.contains('out')) s.hidden = true; }, 300); }
   }
+  /* ícones do menu em traço fino e todos no mesmo estilo (pedido do dono em 13/12/2026).
+     Só troca o desenho do ícone dentro do menu; botões, nomes e funções continuam os mesmos. */
+  const IC = {
+    grid: '<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>',
+    cart: '<circle cx="6" cy="19" r="2"/><circle cx="17" cy="19" r="2"/><path d="M17 17H6V3H4"/><path d="M6 5l14 1-1 7H6"/>',
+    receipt: '<path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-3-2-2 2-2-2-2 2-2-2-3 2"/><path d="M9 7h6M9 11h6M13 15h2"/>',
+    wallet: '<path d="M17 8V5a1 1 0 0 0-1-1H6a2 2 0 0 0 0 4h12a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V6"/><path d="M20 12v4h-4a2 2 0 0 1 0-4h4"/>',
+    box: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+    in: '<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/><path d="M7 11l5 5 5-5M12 4v12"/>',
+    barcode: '<path d="M4 7V6a2 2 0 0 1 2-2h2M4 17v1a2 2 0 0 0 2 2h2M16 4h2a2 2 0 0 1 2 2v1M16 20h2a2 2 0 0 0 2-2v-1"/><path d="M5 11h1v2H5zM10 11v2M14 11h1v2h-1zM19 11v2"/>',
+    tag: '<circle cx="7.5" cy="7.5" r="1"/><path d="M3 6v5.17a2 2 0 0 0 .59 1.42l7.71 7.71a2.41 2.41 0 0 0 3.41 0l5.59-5.59a2.41 2.41 0 0 0 0-3.41l-7.71-7.71A2 2 0 0 0 11.17 3H6a3 3 0 0 0-3 3"/>',
+    troca: '<path d="M7 10h14l-4-4M17 14H3l4 4"/>',
+    barras: '<rect x="3" y="12" width="6" height="8" rx="1"/><rect x="9" y="4" width="6" height="16" rx="1"/><rect x="15" y="8" width="6" height="12" rx="1"/>',
+    engrenagem: '<path d="M10.33 4.32c.42-1.76 2.92-1.76 3.35 0a1.72 1.72 0 0 0 2.57 1.07c1.54-.94 3.31.83 2.37 2.37a1.72 1.72 0 0 0 1.07 2.57c1.75.43 1.75 2.92 0 3.35a1.72 1.72 0 0 0-1.07 2.57c.94 1.54-.83 3.31-2.37 2.37a1.72 1.72 0 0 0-2.57 1.07c-.43 1.75-2.92 1.75-3.35 0a1.72 1.72 0 0 0-2.57-1.07c-1.54.94-3.31-.83-2.37-2.37a1.72 1.72 0 0 0-1.07-2.57c-1.76-.43-1.76-2.92 0-3.35a1.72 1.72 0 0 0 1.07-2.57c-.94-1.54.83-3.31 2.37-2.37 1 .61 2.3.07 2.57-1.07z"/><circle cx="12" cy="12" r="3"/>',
+    casa: '<path d="M5 12H3l9-9 9 9h-2"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/><path d="M9 21v-6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6"/>',
+    pessoa: '<circle cx="12" cy="7" r="4"/><path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/>',
+    pasta: '<path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2"/>'
+  };
+  const MENU = {
+    pdv: ['#nav button', b => ({ home: 'grid', pdv: 'cart', vendas: 'receipt', caixa: 'wallet', prods: 'box', cont: 'barcode', promo: 'tag', movs: 'troca', rel: 'barras', cfg: 'engrenagem' })[b.dataset.tab] || (b.dataset.act === 'entrada' ? 'in' : '')],
+    entregas: ['nav button[data-page]', b => ({ home: 'casa', clients: 'pessoa', history: 'pasta', manage: 'barras', settings: 'engrenagem' })[b.dataset.page]]
+  };
+  function icones(f, tab) {
+    try {
+      const [sel, qual] = MENU[tab];
+      for (const b of f.contentDocument.querySelectorAll(sel)) {
+        const svg = b.querySelector('svg.i'), k = qual(b);
+        if (!svg || !IC[k]) continue;
+        svg.innerHTML = IC[k]; svg.setAttribute('stroke-width', '1.5'); svg.classList.add('fino');
+      }
+    } catch (e) { console.warn(e); }
+  }
   function injectAnim(f) {
     try { const d = f.contentDocument; if (!d || d.getElementById('mauroAnim')) return; const sc = d.createElement('script'); sc.id = 'mauroAnim'; sc.src = 'anim.js?v=3'; d.body.appendChild(sc); } catch (e) { console.warn(e); }
   }
@@ -189,7 +222,7 @@ main iframe.on { visibility:visible; }
     } catch (e) { console.warn(e); }
   }
   function injectNuvem(f) {
-    const pr = injectTema(f, 'pdv-tema.css?v=5');
+    const pr = injectTema(f, 'pdv-tema.css?v=6');
     try { const d = f.contentDocument; if (!d || f.contentWindow.__mauroNuvem) return pr; const sc = d.createElement('script'); sc.src = 'pdv-nuvem.js?v=1'; d.body.appendChild(sc); } catch (e) { console.warn(e); }
     return pr;
   }
