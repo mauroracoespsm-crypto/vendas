@@ -62,6 +62,19 @@ nav kbd { font:600 11px/1 inherit; font-family:inherit; color:rgba(255,255,255,.
 #nvp .gbtn:hover { background:#f6f7fb; }
 #nvp .ou { display:flex; align-items:center; gap:10px; color:#8a93a8; font-size:12px; margin:14px 0 2px; }
 #nvp .ou::before, #nvp .ou::after { content:""; flex:1; height:1px; background:#dce1ec; }
+/* aviso: Entregas fora da nuvem */
+nav a .dot { width:9px; height:9px; border-radius:50%; background:var(--yellow); box-shadow:0 0 0 2px var(--blue); margin-left:-4px; }
+nav a .dot[hidden] { display:none; }
+#entAviso { position:fixed; right:16px; bottom:calc(16px + env(safe-area-inset-bottom)); z-index:8; width:360px; max-width:calc(100vw - 32px);
+  background:#fff8d6; color:#3d3200; border:1px solid #f1cc31; border-radius:14px; box-shadow:0 10px 30px rgba(10,16,80,.25); padding:14px 16px; font-size:14px; line-height:1.4; }
+#entAviso[hidden] { display:none; }
+#entAviso b { display:block; font-size:15px; margin-bottom:4px; color:#172187; }
+#entAviso .row, #nvp .ent .row { display:flex; gap:8px; margin-top:10px; }
+#entAviso button { border:0; border-radius:9px; padding:9px 13px; font:700 14px/1 inherit; font-family:inherit; cursor:pointer; background:#f3e7a6; color:#3d3200; }
+#entAviso button.pri { background:#172187; color:#fff; flex:1; }
+#nvp .ent { border-top:1px solid #e4e7f1; margin-top:16px; padding-top:14px; }
+#nvp .ent h3 { font-size:15px; }
+#nvp .ent .warn { color:#8a5a00; font-weight:700; }
 main { position:fixed; inset:calc(var(--bar) + env(safe-area-inset-top)) 0 0 0; }
 main iframe { position:absolute; inset:0; width:100%; height:100%; border:0; background:#f3f4fa; visibility:hidden; }
 main iframe.on { visibility:visible; }
@@ -99,17 +112,18 @@ main iframe.on { visibility:visible; }
       PDV <kbd>Alt+1</kbd></a>
     <a href="#entregas" data-tab="entregas" title="Entregas (Alt+2)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 4h13v12H1zM14 9h4l4 4v3h-8z"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="17.5" cy="18.5" r="2"/></svg>
-      Entregas <kbd>Alt+2</kbd></a>
+      Entregas <i class="dot" id="entDot" hidden title="Entregas fora da nuvem neste aparelho"></i><kbd>Alt+2</kbd></a>
   </nav>
   <div class="spacer"></div>
   <div class="right">
     <button id="install" type="button">Instalar app</button>
-    <button id="nv" type="button" data-st="off" title="Nuvem do PDV: deixa todos os aparelhos iguais"><i></i><span>Nuvem</span></button>
+    <button id="nv" type="button" data-st="off" title="Nuvem: deixa todos os aparelhos iguais (PDV e Entregas)"><i></i><span>Nuvem</span></button>
     <div id="net"><span>Online</span></div>
   </div>
 </header>
 <main id="frames"><div id="sk" aria-hidden="true"><div class="side"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="body"><i class="t"></i><div class="row3"><i></i><i></i><i></i></div><i class="big"></i><i class="big"></i></div></div></main>
-<div id="nvp" hidden role="dialog" aria-label="Nuvem do PDV"></div>
+<div id="nvp" hidden role="dialog" aria-label="Nuvem"></div>
+<div id="entAviso" hidden role="status"><b>Entregas fora da nuvem neste aparelho</b>Por isso elas aparecem zeradas e não atualizam. O botão "Nuvem" lá em cima liga só o PDV; as Entregas têm o login delas, em Configurações.<div class="row"><button type="button" class="pri" id="entLigar">Ligar a nuvem das Entregas</button><button type="button" id="entFechar">Agora não</button></div></div>
 <script>
 (() => {
   const TABS = { pdv: 'pdv.html', entregas: 'entregas.html' };
@@ -212,7 +226,40 @@ main iframe.on { visibility:visible; }
   window.mauroNuvem = o => { nst = o; nv.dataset.st = sess() ? o.st : 'off'; nv.querySelector('span').textContent = sess() ? (o.pend && (o.st === 'ok' || o.st === 'sync') ? 'Enviando ' + o.pend + '...' : TXT[o.st] || 'Nuvem') : TXT.off; if (!nvp.hidden) painel(); };
   try { const o = JSON.parse(localStorage.getItem('mauro.nuvem.status')); if (o) window.mauroNuvem(o); else window.mauroNuvem(nst); } catch { window.mauroNuvem(nst); }
   const pdvWin = () => { try { return frames.pdv && frames.pdv.contentWindow; } catch { return null; } };
+  /* ===== Nuvem das Entregas: só lê o estado que o próprio sistema de Entregas guarda (não mexe nele) ===== */
+  const entSt = () => { try { const m = JSON.parse(localStorage.getItem('mauro-entregas-1.0-sync')) || {}; return {on:!!(m.session && m.session.access_token), email:(m.session && m.session.email) || m.email || '', last:m.last || 0}; } catch { return {on:false}; } };
+  let entAvisoFechado = false;
+  function entAtualiza() {
+    const e = entSt();
+    document.getElementById('entDot').hidden = e.on;
+    document.getElementById('entAviso').hidden = e.on || entAvisoFechado || !nvp.hidden || !frames.entregas || !frames.entregas.classList.contains('on');
+  }
+  function abrirNuvemEntregas() {
+    nvp.hidden = true; entAvisoFechado = true; show('entregas', true); entAtualiza();
+    const vai = () => {
+      try {
+        const d = frames.entregas.contentDocument, b = d && d.querySelector('button[data-page="settings"]'), card = d && d.getElementById('syncCard');
+        if (!b || !card) return setTimeout(vai, 300);
+        b.click();
+        setTimeout(() => { card.scrollIntoView({block:'center', behavior:'smooth'}); const i = d.getElementById('syncEmail'); if (i && !i.closest('[hidden]')) i.focus({preventScroll:true}); }, 150);
+      } catch (e) { console.warn(e); }
+    };
+    vai();
+  }
+  function blocoEnt() {
+    const e = entSt(), quando = e.last ? new Date(e.last).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}) : '';
+    const div = document.createElement('div'); div.className = 'ent';
+    div.innerHTML = '<h3>Nuvem das Entregas</h3>' + (e.on
+      ? '<p class="ok">Ligada' + (quando ? ', última atualização às ' + quando : '') + '.</p><p>Conectado como <b>' + esc(e.email) + '</b></p>'
+      : '<p class="warn">Desligada neste aparelho.</p><p>As Entregas têm login próprio. Sem ele, aparecem zeradas aqui.</p>') +
+      '<div class="row"><button type="button"' + (e.on ? '' : ' class="pri"') + ' id="nvEnt">' + (e.on ? 'Abrir nuvem das Entregas' : 'Ligar nas Entregas') + '</button></div>';
+    div.querySelector('#nvEnt').onclick = abrirNuvemEntregas;
+    nvp.appendChild(div);
+  }
   function painel(erro) {
+    painelPdv(erro); blocoEnt();
+  }
+  function painelPdv(erro) {
     const s = sess();
     if (s) {
       const quando = nst.last ? new Date(nst.last).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}) : '';
@@ -283,8 +330,15 @@ main iframe.on { visibility:visible; }
       await guardaSessao(j); show('pdv', false); painel();
     } catch (e) { painel(/fetch|network/i.test(e.message) ? 'Sem internet. Tente de novo.' : e.message); }
   })();
-  nv.addEventListener('click', () => { nvp.hidden = !nvp.hidden; if (!nvp.hidden) painel(); });
-  document.addEventListener('click', e => { if (!nvp.hidden && !nvp.contains(e.target) && !nv.contains(e.target)) nvp.hidden = true; });
+  nv.addEventListener('click', () => { nvp.hidden = !nvp.hidden; if (!nvp.hidden) painel(); entAtualiza(); });
+  document.getElementById('entLigar').onclick = abrirNuvemEntregas;
+  document.getElementById('entFechar').onclick = () => { entAvisoFechado = true; entAtualiza(); };
+  addEventListener('storage', e => { if (!e.key || e.key === 'mauro-entregas-1.0-sync') entAtualiza(); });
+  setInterval(entAtualiza, 3000);
+  document.querySelectorAll('nav a').forEach(a => a.addEventListener('click', () => setTimeout(entAtualiza, 0)));
+  addEventListener('hashchange', () => setTimeout(entAtualiza, 0));
+  entAtualiza();
+  document.addEventListener('click', e => { if (!nvp.hidden && !nvp.contains(e.target) && !nv.contains(e.target)) { nvp.hidden = true; entAtualiza(); } });
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js');
 })();
