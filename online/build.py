@@ -211,11 +211,12 @@ t = t[:a] + """  const cust = {fone:fd, nome:$('oNome').value.trim(), end:$('oEn
     doses: [...$('doseBox').querySelectorAll('input[data-dose]:checked')].map(i => i.dataset.dose)};
   if (fromProg) payload.progId = fromProg.id;
   else if ($('oProg').checked) payload.newProg = {freq:+document.querySelector('input[name=freq]:checked').value};
-  const btn = $('confirmBtn'); btn.disabled = true; const oldTxt = btn.textContent; btn.textContent = 'Enviando…';
+  const btn = $('confirmBtn'); btn.disabled = true; const oldTxt = btn.textContent;
+  const stopWork = FX.work(btn, ['Conferindo o estoque…', 'Calculando o total…', 'Enviando para a loja…']);
   let res;
   try { res = await callFn({action:'order', token:devToken, order:payload}); }
   catch { res = {error:'Sem conexão com a internet. Confira e tente de novo.'}; }
-  finally { btn.disabled = false; btn.textContent = oldTxt; paintIcons(btn.parentNode); }
+  finally { stopWork(); btn.disabled = false; btn.textContent = oldTxt; paintIcons(btn.parentNode); }
   if (res.dup) { fromProg = null; cart = []; saveCart(); await refreshMine(); go('#/'); showOrderDialog(res.dup, 'Esta reposição já foi pedida e está aguardando pagamento. Este é o mesmo pedido.'); return; }
   if (res.error || !res.order) { $('coErr').textContent = res.error || 'Não foi possível enviar o pedido.'; $('coErr').hidden = false; sound('error'); await loadShop().catch(() => {}); renderCart(); return; }
   const order = res.order;

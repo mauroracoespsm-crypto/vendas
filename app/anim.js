@@ -26,9 +26,58 @@ button.big:active:not(:disabled),button.primary.big:active:not(:disabled){transf
 @keyframes mokpop{0%{transform:scale(.3);opacity:0}100%{transform:none;opacity:1}}
 @keyframes mokring{0%{transform:scale(1);opacity:.8}100%{transform:scale(1.9);opacity:0}}
 @keyframes mokcheck{0%{transform:scale(0) rotate(-25deg)}100%{transform:none}}
-@media (prefers-reduced-motion:reduce){button:not(:disabled),button:active:not(:disabled){transition:none;transform:none}}
+/* exagero: o item novo entra com um pulo maior */
+.citem.new{animation:mexag .6s cubic-bezier(.34,1.7,.5,1)}
+.row.new{animation:mexag .6s cubic-bezier(.34,1.7,.5,1),glow 1.4s ease-out}
+@keyframes mexag{0%{opacity:0;transform:translateY(-14px) scale(.9)}55%{opacity:1;transform:translateY(2px) scale(1.03,.97)}100%{transform:none}}
+/* Von Restorff: o botão principal tem um brilho que passa de tempos em tempos */
+#finBtn:not(:disabled),#submitBtn:not(:disabled){position:relative;overflow:hidden}
+#finBtn:not(:disabled)::after,#submitBtn:not(:disabled)::after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:30%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.5),transparent);animation:mshine 4s 1.2s ease-in-out infinite;pointer-events:none}
+@keyframes mshine{0%{left:-40%}55%,100%{left:120%}}
+/* Lei de Fitts: no toque (tablet/celular) os botões pequenos ficam maiores */
+@media (pointer:coarse){.step button{min-width:44px;min-height:44px}button.mini{min-height:40px}}
+/* limite de Doherty: barrinha no topo quando algo demora mais de 0,4 s */
+#mdbar{position:fixed;top:0;left:0;right:0;height:3px;z-index:9999;pointer-events:none;opacity:0;background:linear-gradient(90deg,#f2c200,#172187,#f2c200) 0 0/200% 100%;transition:opacity .2s}
+#mdbar.on{opacity:1;animation:mdbar 1s linear infinite}
+@keyframes mdbar{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){button:not(:disabled),button:active:not(:disabled){transition:none;transform:none}#finBtn::after,#submitBtn::after{display:none}}
 `;
   D.head.appendChild(css);
+
+  /* ---------- cegueira à mudança: o que mudou pisca de leve ---------- */
+  function flash(el) {
+    if (!el || calm()) return;
+    el.animate([{backgroundColor:'rgba(242,194,0,.5)', borderRadius:'6px'}, {backgroundColor:'rgba(242,194,0,0)', borderRadius:'6px'}], {duration:900, easing:'ease-out'});
+  }
+  /* ---------- movimento interrompível: no primeiro toque/tecla as entradas terminam na hora ---------- */
+  const live = new Set();
+  const finishAll = () => { for (const a of live) { try { a.finish(); } catch (e) {} } live.clear(); };
+  for (const ev of ['pointerdown', 'wheel', 'touchmove', 'keydown']) addEventListener(ev, finishAll, {passive:true, capture:true});
+  /* ---------- noção de origem: as janelas nascem de onde a pessoa clicou ---------- */
+  let tap = null;
+  addEventListener('pointerdown', e => { tap = {x:e.clientX, y:e.clientY, at:Date.now()}; }, {capture:true, passive:true});
+  addEventListener('keydown', () => { tap = {x:null, at:Date.now()}; }, {capture:true, passive:true});
+  const sm0 = W.HTMLDialogElement && HTMLDialogElement.prototype.showModal;
+  if (sm0) HTMLDialogElement.prototype.showModal = function () {
+    const r = sm0.apply(this, arguments);
+    if (!calm() && tap && tap.x !== null && Date.now() - tap.at < 1500) {
+      const b = this.getBoundingClientRect(), o = (tap.x - b.left) + 'px ' + (tap.y - b.top) + 'px';
+      this.animate([{transformOrigin:o, transform:'scale(.35)', opacity:0}, {transformOrigin:o, transform:'none', opacity:1}], {duration:300, easing:'cubic-bezier(.2,.9,.3,1.05)'});
+    }
+    return r;
+  };
+  /* ---------- limite de Doherty: se algo pedido pela pessoa passar de 0,4 s, mostra a barrinha ---------- */
+  if (W.fetch) {
+    let pend = 0, bt = 0; const f0 = W.fetch;
+    const bar = () => byId('mdbar') || D.body.appendChild(Object.assign(D.createElement('div'), {id:'mdbar'}));
+    W.fetch = function () {
+      const pr = f0.apply(this, arguments);
+      if (!(tap && Date.now() - tap.at < 2000)) return pr;
+      pend++; clearTimeout(bt); bt = setTimeout(() => { if (pend > 0 && !calm()) bar().className = 'on'; }, 400);
+      const end = () => { if (--pend <= 0) { pend = 0; clearTimeout(bt); const b = byId('mdbar'); if (b) b.className = ''; } };
+      pr.then(end, end); return pr;
+    };
+  }
 
   /* ---------- números rolando ---------- */
   const runs = new WeakMap();
@@ -37,6 +86,7 @@ button.big:active:not(:disabled),button.primary.big:active:not(:disabled){transf
     if (!el) return;
     cancelAnimationFrame(runs.get(el));
     if (calm() || !Number.isFinite(from) || !Number.isFinite(to) || from === to) return;
+    flash(el);
     const t0 = performance.now(), dur = 520, final = el.textContent;
     const step = now => {
       const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
@@ -59,8 +109,8 @@ button.big:active:not(:disabled),button.primary.big:active:not(:disabled){transf
     if (!root || calm()) return;
     const all = [...root.querySelectorAll(sel)].filter(el => el.offsetParent && el.getBoundingClientRect().top < innerHeight);
     const top = all.filter(el => !all.some(o => o !== el && o.contains(el))).slice(0, 14);
-    top.forEach((el, i) => el.animate([{opacity:0, transform:'translateY(14px) scale(.985)'}, {opacity:1, transform:'none'}],
-      {duration:360, delay:i * 40, easing:'cubic-bezier(.2,.8,.2,1)', fill:'backwards'}));
+    top.forEach((el, i) => live.add(el.animate([{opacity:0, transform:'translateY(14px) scale(.985)'}, {opacity:1, transform:'none'}],
+      {duration:360, delay:i * 40, easing:'cubic-bezier(.2,.8,.2,1)', fill:'backwards'})));
   }
 
   /* ---------- arremesso: um selinho voa até o carrinho / a lista ---------- */
@@ -76,10 +126,11 @@ button.big:active:not(:disabled),button.primary.big:active:not(:disabled){transf
     const dx = x1 - x0, dy = y1 - y0, lift = Math.min(120, Math.abs(dx) * .3 + 50);
     const an = g.animate([
       {transform:'translate(0,0) scale(.9)', opacity:1},
-      {transform:'translate(' + dx * .5 + 'px,' + (Math.min(0, dy) * .5 - lift) + 'px) scale(1) rotate(-10deg)', opacity:1, offset:.45},
+      {transform:'translate(' + (-dx * .04) + 'px,8px) scale(1.1,.85)', opacity:1, offset:.16, easing:'cubic-bezier(.3,0,.4,1)'},
+      {transform:'translate(' + dx * .5 + 'px,' + (Math.min(0, dy) * .5 - lift) + 'px) scale(.8,1.05) rotate(-10deg)', opacity:1, offset:.55},
       {transform:'translate(' + dx + 'px,' + dy + 'px) scale(.3) rotate(8deg)', opacity:.5}
-    ], {duration:620, easing:'cubic-bezier(.45,.05,.4,1)'});
-    an.onfinish = an.oncancel = () => { g.remove(); toEl.animate([{transform:'scale(1)'}, {transform:'scale(1.08)'}, {transform:'scale(.98)'}, {transform:'scale(1)'}], {duration:380, easing:'ease-out'}); };
+    ], {duration:720, easing:'cubic-bezier(.45,.05,.4,1)'});
+    an.onfinish = an.oncancel = () => { g.remove(); toEl.animate([{transform:'scale(1)'}, {transform:'scale(1.06,.92)'}, {transform:'scale(.97,1.04)'}, {transform:'scale(1)'}], {duration:440, easing:'ease-out'}); };
   }
 
   /* ---------- regra do pico e do fim: confete ---------- */
