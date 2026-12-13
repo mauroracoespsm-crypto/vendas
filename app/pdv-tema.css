@@ -41,3 +41,36 @@ body{background:radial-gradient(1200px 600px at 10% 0%,#dfe4ff 0,transparent 60%
 .ovhi span{color:var(--blue) !important}
 }
 @media screen and (min-width:821px){.asnav button[aria-current] svg.i{color:#fff !important}}
+
+/* ===== tablet (pedido do dono em 13/12/2026) =====
+   Deitado (821 a 1366 px): menu mais estreito e solto da página (cartão inteiro, sem recorte),
+   atalhos da Visão geral em 3 colunas e seletor de dias que desce de linha sem encostar no título.
+   No computador grande (acima de 1366 px) nada muda. */
+@media screen and (min-width:821px) and (max-width:1366px){
+.admshell{grid-template-columns:226px minmax(0,1fr) !important;padding:.75rem !important;gap:.75rem !important}
+.admside{top:.75rem !important;max-height:calc(100vh - 1.5rem) !important;padding:.85rem .6rem !important;gap:.7rem !important;border-radius:24px !important;border-right:1px solid rgba(255,255,255,.18) !important}
+.asb{padding-right:0 !important;gap:.5rem !important}
+.asb .asl{width:38px !important;height:38px !important;border-radius:12px !important}.asb .asl img{width:34px !important}
+.asb b{font-size:.92rem !important}.asb small{font-size:.72rem !important}
+.ash{margin-left:.3rem !important;font-size:.64rem !important}
+.asnav{gap:.32rem !important}
+.asnav button{border-radius:14px !important;border-right:1px solid rgba(255,255,255,.14) !important;font-size:.86rem !important;gap:.5rem !important;padding:.34rem .5rem .34rem .38rem !important;line-height:1.2;letter-spacing:-.005em}
+.asnav button:hover:not([aria-current]){transform:none !important}
+.asnav button[aria-current]{background:#fff !important;box-shadow:0 6px 16px rgba(0,0,0,.22) !important}
+.asnav button[aria-current]::before,.asnav button[aria-current]::after{display:none !important}
+.asnav button svg.i{width:1.75rem !important;height:1.75rem !important;padding:.36rem !important;border-radius:10px !important}
+.asnav kbd{margin-right:0 !important}
+.asb2{margin-right:0 !important}
+.asmeta{margin-right:0 !important;padding:.55rem !important;gap:.5rem !important;flex-wrap:wrap}
+.asmeta b{font-size:.86rem !important}.asmeta small{font-size:.7rem !important}
+.admmain{border-radius:24px !important;padding:1.2rem 1.2rem 1.6rem !important}
+.qacts{grid-template-columns:repeat(3,minmax(0,1fr)) !important}
+.qact{padding:.8rem .9rem !important}
+.ovtop{align-items:center !important;row-gap:.7rem !important}
+.ovtop>div:first-child{flex:1 1 360px;min-width:0}
+.ovdate{line-height:1.5}
+}
+/* em pé (até 820 px): o menu vira faixa no topo; a página começa logo abaixo dele, sem o vão vazio */
+@media screen and (max-width:820px){
+.admshell{grid-template-rows:auto 1fr !important}
+}
