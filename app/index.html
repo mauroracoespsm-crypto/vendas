@@ -66,13 +66,16 @@ main { position:fixed; inset:calc(var(--bar) + env(safe-area-inset-top)) 0 0 0; 
 main iframe { position:absolute; inset:0; width:100%; height:100%; border:0; background:#f3f4fa; visibility:hidden; }
 main iframe.on { visibility:visible; }
 /* tela esqueleto enquanto a aba carrega */
-#sk { position:absolute; inset:0; z-index:2; background:#f3f4fa; display:flex; gap:18px; padding:18px; overflow:hidden; transition:opacity .25s; }
+#sk { position:absolute; inset:0; z-index:2; background:#eef0f8; display:flex; gap:0; padding:16px; overflow:hidden; transition:opacity .25s; }
+#sk .body { background:#f6f7fc; border-radius:24px; padding:22px; }
 #sk.out { opacity:0; pointer-events:none; }
 #sk[hidden] { display:none; }
 #sk i { display:block; border-radius:14px; background:linear-gradient(100deg,#e4e7f3 40%,#f5f6fc 50%,#e4e7f3 60%) 0 0/300% 100%; animation:skshine 1.3s linear infinite; }
 @keyframes skshine { from { background-position:100% 0; } to { background-position:0 0; } }
-#sk .side { width:210px; flex:none; display:grid; align-content:start; gap:12px; }
-#sk .side i { height:42px; } #sk .side i:first-child { height:64px; margin-bottom:8px; }
+#sk .side { width:232px; flex:none; display:grid; align-content:start; gap:12px; padding:16px 0 16px 14px; border-radius:24px 0 0 24px;
+  background:linear-gradient(180deg,#202ca0 0%,#172187 45%,#0e144e 100%); }
+#sk .side i { height:44px; border-radius:16px 0 0 16px; background:linear-gradient(100deg,rgba(255,255,255,.1) 40%,rgba(255,255,255,.22) 50%,rgba(255,255,255,.1) 60%) 0 0/300% 100%; }
+#sk .side i:first-child { height:56px; margin:0 14px 14px 0; border-radius:14px; }
 #sk .body { flex:1; display:grid; align-content:start; gap:16px; min-width:0; }
 #sk .t { height:34px; width:40%; max-width:340px; }
 #sk .row3 { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; } #sk .row3 i { height:96px; }
@@ -120,7 +123,18 @@ main iframe.on { visibility:visible; }
     const f = document.createElement('iframe');
     f.src = TABS[tab];
     f.title = NAMES[tab];
-    f.addEventListener('load', () => { hookKeys(f); if (tab === 'pdv') injectNuvem(f); else injectTema(f, 'entregas-tema.css?v=1'); injectAnim(f); f.dataset.ok = '1'; if (f.classList.contains('on')) skel(false); });
+    f.addEventListener('load', () => {
+      hookKeys(f);
+      /* o tema entra com as transições desligadas e a aba só aparece depois que ele carregou:
+         assim não "pisca" o visual antigo nem o menu pela metade */
+      const calmo = noTrans(f);
+      const tema = tab === 'pdv' ? injectNuvem(f) : injectTema(f, 'entregas-tema.css?v=2');
+      injectAnim(f);
+      Promise.resolve(tema).then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))).then(() => {
+        f.dataset.ok = '1'; if (f.classList.contains('on')) skel(false);
+        setTimeout(calmo, 350);
+      });
+    });
     main.appendChild(f);
     return frames[tab] = f;
   }
@@ -146,14 +160,24 @@ main iframe.on { visibility:visible; }
     else { s.classList.add('out'); setTimeout(() => { if (s.classList.contains('out')) s.hidden = true; }, 300); }
   }
   function injectAnim(f) {
-    try { const d = f.contentDocument; if (!d || d.getElementById('mauroAnim')) return; const sc = d.createElement('script'); sc.id = 'mauroAnim'; sc.src = 'anim.js?v=2'; d.body.appendChild(sc); } catch (e) { console.warn(e); }
+    try { const d = f.contentDocument; if (!d || d.getElementById('mauroAnim')) return; const sc = d.createElement('script'); sc.id = 'mauroAnim'; sc.src = 'anim.js?v=3'; d.body.appendChild(sc); } catch (e) { console.warn(e); }
   }
+  function noTrans(f) {
+    try { const d = f.contentDocument; const s = d.createElement('style'); s.textContent = '*,*::before,*::after{transition:none!important;animation-duration:0s!important;animation-delay:0s!important}'; d.head.appendChild(s); return () => s.remove(); } catch (e) { return () => {}; }
+  }
+  /* devolve uma promessa que termina quando o CSS do tema já foi aplicado (ou em 2 s, se a rede falhar) */
   function injectTema(f, href) {
-    try { const d = f.contentDocument; if (!d || d.getElementById('mauroTema')) return; const l = d.createElement('link'); l.id = 'mauroTema'; l.rel = 'stylesheet'; l.href = href; d.head.appendChild(l); } catch (e) { console.warn(e); }
+    try {
+      const d = f.contentDocument; if (!d || d.getElementById('mauroTema')) return;
+      const l = d.createElement('link'); l.id = 'mauroTema'; l.rel = 'stylesheet'; l.href = href;
+      const pr = new Promise(r => { l.onload = l.onerror = r; setTimeout(r, 2000); });
+      d.head.appendChild(l); return pr;
+    } catch (e) { console.warn(e); }
   }
   function injectNuvem(f) {
-    try { const d = f.contentDocument; if (!d) return; if (!d.getElementById('mauroTema')) { const l = d.createElement('link'); l.id = 'mauroTema'; l.rel = 'stylesheet'; l.href = 'pdv-tema.css?v=2'; d.head.appendChild(l); } } catch (e) { console.warn(e); }
-    try { const d = f.contentDocument; if (!d || f.contentWindow.__mauroNuvem) return; const sc = d.createElement('script'); sc.src = 'pdv-nuvem.js?v=1'; d.body.appendChild(sc); } catch (e) { console.warn(e); }
+    const pr = injectTema(f, 'pdv-tema.css?v=3');
+    try { const d = f.contentDocument; if (!d || f.contentWindow.__mauroNuvem) return pr; const sc = d.createElement('script'); sc.src = 'pdv-nuvem.js?v=1'; d.body.appendChild(sc); } catch (e) { console.warn(e); }
+    return pr;
   }
   function hookKeys(f) { try { f.contentWindow.addEventListener('keydown', onKey, true); } catch {} }
 

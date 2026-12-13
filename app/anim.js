@@ -11,9 +11,10 @@
   /* ---------- estilos (efeito elástico, arremesso, confete, selo de concluído) ---------- */
   const css = D.createElement('style'); css.id = 'mauroAnimCss';
   css.textContent = `
-button:not(:disabled){transition:background-color .15s,color .15s,border-color .15s,filter .15s,box-shadow .15s,transform .45s cubic-bezier(.34,1.9,.5,1)}
+button:not(:disabled):not(.asnav button):not(nav button){transition:background-color .15s,color .15s,border-color .15s,filter .15s,box-shadow .15s,transform .45s cubic-bezier(.34,1.9,.5,1)}
 button:active:not(:disabled){transform:scale(.93);transition-duration:.08s}
 button.big:active:not(:disabled),button.primary.big:active:not(:disabled){transform:scale(.97)}
+.asnav button:active:not(:disabled),nav button:active:not(:disabled){transform:none}
 #sTot,#metrics strong,#currentTotal{font-variant-numeric:tabular-nums}
 .mflyghost{position:fixed;z-index:9999;pointer-events:none;width:52px;height:52px;border-radius:50%;background:#fff;color:#172187;
   box-shadow:0 8px 22px rgba(23,33,135,.35),0 0 0 3px #f2c200;display:grid;place-items:center;will-change:transform}
