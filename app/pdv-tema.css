@@ -13,7 +13,7 @@ body{background:radial-gradient(1200px 600px at 10% 0%,#dfe4ff 0,transparent 60%
 .ash{color:rgba(214,220,255,.7) !important;letter-spacing:.12em !important}
 .asnav{gap:.42rem !important}
 .asnav button{background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.05)) !important;border:1px solid rgba(255,255,255,.14) !important;border-right:0 !important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 8px rgba(0,0,0,.12);border-radius:16px 0 0 16px !important;transition:background .2s,transform .15s}
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 8px rgba(0,0,0,.12);border-radius:16px 0 0 16px !important;transition:transform .15s}
 .asnav button:hover:not([aria-current]){background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.09)) !important;transform:translateX(2px)}
 .asnav button[aria-current]{background:#f6f7fc !important;color:var(--blue) !important;border-color:#f6f7fc !important;box-shadow:none !important;position:relative}
 .asnav button[aria-current]::before,.asnav button[aria-current]::after{content:"";position:absolute;right:0;width:18px;height:18px;background:transparent;pointer-events:none}
@@ -30,3 +30,14 @@ body{background:radial-gradient(1200px 600px at 10% 0%,#dfe4ff 0,transparent 60%
 .asnav button{padding-top:.42rem !important;padding-bottom:.42rem !important}
 .asnav button[aria-current] svg.i{background:linear-gradient(180deg,#2b3bd0,#172187);color:#ffd95a;box-shadow:0 4px 10px rgba(23,33,135,.35)}
 }
+/* o item ativo troca na hora (sem esmaecer), para o recorte do menu nunca aparecer pela metade */
+@media screen and (min-width:821px){.asnav button[aria-current]{transition:none !important}}
+
+/* cores 60-30-10: o amarelo fica só no que pede ação (Finalizar venda, Vender, selos de aviso). Granel, troco e edição continuam como a equipe conhece. */
+@media screen {
+.cart{border-color:#d5dbff !important}
+.cart.editing{box-shadow:0 0 0 3px var(--yellow) !important;border-color:var(--yellow) !important}
+.resumo{border-color:#d5dbff !important}
+.ovhi span{color:var(--blue) !important}
+}
+@media screen and (min-width:821px){.asnav button[aria-current] svg.i{color:#fff !important}}

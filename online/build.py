@@ -211,11 +211,12 @@ t = t[:a] + """  const cust = {fone:fd, nome:$('oNome').value.trim(), end:$('oEn
     doses: [...$('doseBox').querySelectorAll('input[data-dose]:checked')].map(i => i.dataset.dose)};
   if (fromProg) payload.progId = fromProg.id;
   else if ($('oProg').checked) payload.newProg = {freq:+document.querySelector('input[name=freq]:checked').value};
-  const btn = $('confirmBtn'); btn.disabled = true; const oldTxt = btn.textContent; btn.textContent = 'Enviando…';
+  const btn = $('confirmBtn'); btn.disabled = true; const oldTxt = btn.textContent;
+  const stopWork = FX.work(btn, ['Conferindo o estoque…', 'Calculando o total…', 'Enviando para a loja…']);
   let res;
   try { res = await callFn({action:'order', token:devToken, order:payload}); }
   catch { res = {error:'Sem conexão com a internet. Confira e tente de novo.'}; }
-  finally { btn.disabled = false; btn.textContent = oldTxt; paintIcons(btn.parentNode); }
+  finally { stopWork(); btn.disabled = false; btn.textContent = oldTxt; paintIcons(btn.parentNode); }
   if (res.dup) { fromProg = null; cart = []; saveCart(); await refreshMine(); go('#/'); showOrderDialog(res.dup, 'Esta reposição já foi pedida e está aguardando pagamento. Este é o mesmo pedido.'); return; }
   if (res.error || !res.order) { $('coErr').textContent = res.error || 'Não foi possível enviar o pedido.'; $('coErr').hidden = false; sound('error'); await loadShop().catch(() => {}); renderCart(); return; }
   const order = res.order;
@@ -524,6 +525,7 @@ document.body.classList.add('booting');
 boot().then(() => {
   document.body.classList.remove('booting');
   applyCfg(); cleanCart(); renderCart(); render();
+  if (page === 'home') FX.stagger($('homePage'), ':scope > :not([hidden])');
   firstPaint = false;
   wasFree = !!totals().reason && cart.length > 0;
 }).catch(() => {
@@ -533,15 +535,26 @@ boot().then(() => {
 rep('Modelo offline: este pedido não foi enviado para a loja. Ele fica salvo em Área da loja › Pedidos, e você acompanha o status no topo da página.', 'Seu pedido chegou na loja. Você acompanha o andamento no topo da página e em Meus pedidos.')
 rep('<small>Modelo offline: os pedidos são só uma simulação. Vendas 1.5</small>', '<small>Vendas online 2.0</small>')
 # tela de carregando / sem internet
-rep('<body>', '<body>\n<div id="bootMsg" aria-live="polite"><span class="bspin"></span>Carregando a loja…</div>\n<div id="bootErr" hidden><b>Não foi possível abrir a loja.</b><br>Confira a internet e toque para tentar de novo.<br><button type="button" onclick="location.reload()">Tentar de novo</button></div>', 1)
+rep('<body>', '<body>\n<div id="bootMsg" aria-live="polite"><span class="skt">Carregando a loja…</span><div class="sk"><i class="sk-hero"></i><div class="sk-cats"><i></i><i></i><i></i><i></i><i></i><i></i></div><i class="sk-tit"></i><div class="sk-grid">' + '<div class="sk-card"><i class="sk-img"></i><i class="sk-l1"></i><i class="sk-l2"></i><i class="sk-btn"></i></div>' * 8 + '</div></div></div>\n<div id="bootErr" hidden><b>Não foi possível abrir a loja.</b><br>Confira a internet e toque para tentar de novo.<br><button type="button" onclick="location.reload()">Tentar de novo</button></div>', 1)
 i = t.rindex('</style>')
 t = t[:i] + """
 #bootMsg{display:none}
 /* enquanto a loja carrega, o conteúdo fica fora da tela: assim nada 'pula' quando as faixas e os produtos chegam (CLS) */
 body.booting>main,body.booting>footer{display:none}
-body.booting #bootMsg{display:flex;position:fixed;inset:0;z-index:100;align-items:center;justify-content:center;gap:.7rem;background:rgba(244,246,251,.92);font-weight:700;color:var(--blue)}
-.bspin{width:22px;height:22px;border-radius:50%;border:3px solid #c9cff5;border-top-color:var(--blue);animation:bspin .8s linear infinite}
-@keyframes bspin{to{transform:rotate(360deg)}}
+/* tela esqueleto: o 'contorno' da loja aparece enquanto os produtos chegam (fica fixa, não empurra nada) */
+body.booting #bootMsg{display:block;position:fixed;inset:0;z-index:15;background:#f4f6fb;overflow:hidden}
+.skt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.sk{max-width:1200px;margin:0 auto;padding:clamp(5.2rem,12vw,6.4rem) clamp(.8rem,3vw,1.5rem) 1rem}
+.sk i{display:block;border-radius:14px;background:linear-gradient(100deg,#e6e9f4 40%,#f4f6fc 50%,#e6e9f4 60%) 0 0/300% 100%;animation:skshine 1.3s linear infinite}
+@keyframes skshine{from{background-position:100% 0}to{background-position:0 0}}
+.sk-hero{height:clamp(130px,26vw,230px);border-radius:24px!important}
+.sk-cats{display:flex;gap:.8rem;margin:1.1rem 0;overflow:hidden}
+.sk-cats i{flex:none;width:clamp(74px,14vw,150px);height:clamp(74px,14vw,150px);border-radius:20px}
+.sk-tit{width:42%;max-width:260px;height:22px;margin:.4rem 0 .9rem}
+.sk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:.8rem}
+.sk-card{background:#fff;border:1px solid #e3e7f3;border-radius:1.35rem;padding:.7rem;display:grid;gap:.5rem}
+.sk-img{aspect-ratio:1;border-radius:16px!important}
+.sk-l1{height:14px;width:90%}.sk-l2{height:14px;width:55%}.sk-btn{height:36px;border-radius:12px!important;margin-top:.2rem}
 #bootErr{position:fixed;inset:auto 1rem 1rem 1rem;z-index:101;background:white;border:1px solid #f0b9c0;border-radius:16px;padding:1rem;text-align:center;box-shadow:0 10px 30px rgba(23,33,135,.2)}
 #bootErr button{margin-top:.6rem}
 """ + t[i:]
