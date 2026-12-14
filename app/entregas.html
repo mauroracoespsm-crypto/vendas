@@ -2757,12 +2757,13 @@ $('backupFile').onchange = async event => {
 for (const el of document.querySelectorAll('[data-ic]')) { el.insertAdjacentHTML('afterbegin', ic(el.dataset.ic)); el.classList.add(el.tagName === 'H2' ? 'h2ic' : 'hasic'); }
 
 /* ===== Nuvem (Supabase) ===== */
-const SYNC_URL = 'https://auugorkcglgnnvimhxmj.supabase.co';
-const SYNC_KEY = 'sb_publishable_J-TQ9P7OxhiTH7go9ckUtg_RoLmzFMp';
+const SYNC_URL = 'https://enjzzwhjvgxiihmteuyu.supabase.co';
+const SYNC_KEY = 'sb_publishable_nfrKVSYJD-rK8gltOxMVDA_wS-Nh5-Y';
 const syncStore = key + '-sync';
 let syncBusy = false, syncAgain = false, syncTimer = null, syncMsg = '', syncAsk = false, syncHold = false, syncSeq = 0;
 function syncMeta() { try { const v = JSON.parse(localStorage.getItem(syncStore)); return v && typeof v === 'object' ? v : {}; } catch { return {}; } }
 function syncSet(patch) { const next = {...syncMeta(), ...patch}; try { localStorage.setItem(syncStore, JSON.stringify(next)); } catch {} return next; }
+{ const m = syncMeta(); if (m.server !== SYNC_URL) syncSet({session:null, rev:null, uid:null, server:SYNC_URL}); }
 function deviceName() {
   const ua = navigator.userAgent || '';
   return /Android/.test(ua) ? 'Celular Android' : /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : 'Aparelho';
@@ -2809,6 +2810,12 @@ async function syncLogin(email, password, create) {
     throw Error('Não foi possível entrar na nuvem' + (m ? ' (' + m + ')' : '') + '.');
   }
   if (!r.json?.access_token) throw Error('Conta criada. Abra o e-mail de confirmação, clique no link e depois toque em "Entrar".');
+  let liberado = false;
+  try {
+    const ok = await fetch(SYNC_URL + '/rest/v1/rpc/pdv_ok', {method:'POST', headers:{apikey:SYNC_KEY, Authorization:'Bearer ' + r.json.access_token, 'Content-Type':'application/json'}, body:'{}'});
+    liberado = ok.ok && (await ok.json()) === true;
+  } catch (error) { throw Error(netError(error)); }
+  if (!liberado) throw Error('Este e-mail ainda não tem acesso à nuvem. Use o mesmo e-mail da nuvem do PDV.');
   const uid = r.json.user?.id ?? null;
   if (syncMeta().uid !== uid) syncSet({rev:null, dirty:false});
   syncSet({uid});
