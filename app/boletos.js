@@ -325,6 +325,15 @@
 @media (max-width:640px){#tab-fin .fcl{grid-template-columns:minmax(0,1fr) auto}#tab-fin .fcb{grid-column:1/-1}#tab-fin .fcb .green,#tab-fin .fcb [data-fun]{flex:1}}
 
 @media (max-width:1100px){#tab-fin .ovgrid.fin{grid-template-columns:1fr}}
+#tab-rel .rcont .kpis{margin-top:.7rem}
+#tab-rel .rcont table td small{color:var(--muted)}
+#tab-rel .rcont .prox{display:grid;gap:.1rem;margin-top:.4rem}
+#tab-rel .rcont .prox div{display:grid;grid-template-columns:5.2rem minmax(0,1fr) auto;gap:.6rem;padding:.4rem .2rem;border-bottom:1px solid var(--line);align-items:center}
+#tab-rel .rcont .prox div span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tab-rel .rcont .prox .r{color:var(--red);font-weight:700}
+#tab-rel .rcont .ovgrid>div{min-width:0}
+#tab-rel .rcont .kpi small{white-space:normal}
+@media (max-width:640px){#tab-rel .rcont .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#tab-rel .rcont .tbl th:nth-child(3),#tab-rel .rcont .tbl td:nth-child(3){display:none}#tab-rel .rcont .prox div{grid-template-columns:4.6rem minmax(0,1fr) auto;gap:.4rem}#tab-rel .rcont .prox span small{display:none}#tab-rel .rcont .tbl{font-size:.84rem}#tab-rel .rcont .tbl th,#tab-rel .rcont .tbl td{padding-left:.35rem;padding-right:.35rem}#tab-rel .rcont .tbl .pcat svg{display:none}}
 .bolinha{display:inline-flex;align-items:center;gap:.3rem;margin-top:.25rem}
 .bolinha code{font-size:.74rem;color:var(--muted)}
 .cnpjin{display:flex;gap:.45rem;align-items:center}.cnpjin input{flex:1}
@@ -464,6 +473,113 @@
     try { await navigator.clipboard.writeText(c.bol.linha); feedback('Código copiado. Cole no app do banco para pagar.'); }
     catch { prompt('Copie o código:', c.bol.linha); }
   }, true);
+
+  /* ================= Relatórios: contas pagas descontam do lucro + resumo das contas =================
+     O pdv.html só faz isso com FIN_ON ligado (e aí acenderia outros avisos). Aqui o relatório recebe
+     as despesas pagas no período (só categorias "Desconta do lucro": compra de mercadoria, empréstimo,
+     DAS e taxas de cartão já estão no custo) e um cartão com o que foi pago e o que falta pagar. */
+  const noPer = (ymd) => ymd >= fRel.de && ymd <= fRel.ate;
+  const contasRel = () => {
+    const hoje = dayKey(new Date());
+    const pagas = contas.filter(c => c.pago && noPer(dayKey(c.pago)));
+    const desp = pagas.filter(contaDespesa), despTot = desp.reduce((a, c) => a + pagoVal(c), 0);
+    const abertas = contas.filter(c => !c.pago);
+    const aPagar = abertas.filter(c => noPer(c.venc));
+    const venc = abertas.filter(c => c.venc < hoje);
+    const prox = abertas.filter(c => c.venc >= hoje).sort((a, b) => a.venc.localeCompare(b.venc));
+    const sete = prox.filter(c => diasPara(c.venc) <= 7);
+    const grupos = {};
+    for (const c of pagas.concat(aPagar)) {
+      const g = grupoById(c.gid), k = g ? g.nome : 'Sem grupo';
+      const x = grupos[k] = grupos[k] || {pg:0, desp:0, ap:0, icone:g ? g.icone : 'file'};
+      if (c.pago) { x.pg += pagoVal(c); if (contaDespesa(c)) x.desp += pagoVal(c); } else x.ap += c.valor;
+    }
+    return {hoje, pagas, desp, despTot, aPagar, venc, prox, sete, grupos};
+  };
+  const somaV = l => l.reduce((a, c) => a + (c.pago ? pagoVal(c) : c.valor), 0);
+  const origRel = renderRel;
+  renderRel = function () {
+    const r = origRel.apply(this, arguments);
+    try { relContas(); } catch (e) { console.warn('relatório de contas', e); }
+    return r;
+  };
+  function relContas() {
+    const tab = document.getElementById('tab-rel'); if (!tab) return;
+    const inR = iso => noPer(dayKey(iso));
+    const L = analisa(baseLucro(inR));
+    if (cfg.imposto.regime === 'mei' && cfg.imposto.mei) { const dias = Math.round((new Date(fRel.ate + 'T12:00') - new Date(fRel.de + 'T12:00')) / DAY) + 1; L.lucro -= Math.round(cfg.imposto.mei * dias / 30 * 100) / 100; }
+    const C = contasRel(), liq = L.lucro - C.despTot;
+    /* 1) quadro "Lucro e rentabilidade": lucro das vendas − despesas pagas = lucro líquido */
+    const dre = tab.querySelector('.dre');
+    if (dre) {
+      const lb = dre.querySelector('.lb'), mg = lb && lb.nextElementSibling;
+      if (lb) {
+        const h = '<div><small>= Lucro das vendas</small><b>' + brl(L.lucro) + '</b></div>' +
+          '<div><small>− Despesas pagas (contas)</small><b style="color:var(--red)">' + brl(C.despTot) + '</b></div>' +
+          '<div class="lb"><small>= Lucro líquido</small><b>' + brl(liq) + '</b></div>' +
+          '<div><small>Margem líquida</small><b>' + mgBadge(liq, L.liq) + '</b></div>';
+        if (mg) mg.remove();
+        lb.outerHTML = h;
+      }
+      const card = dre.closest('.card'), h2 = card && card.querySelector('h2 small');
+      if (h2) h2.textContent = '(com as contas pagas)';
+      const gDesp = Object.entries(C.grupos).filter(([, x]) => x.desp > 0);
+      const p = document.createElement('p'); p.className = 'hint'; p.style.marginTop = '.5rem';
+      p.innerHTML = C.despTot
+        ? 'Despesas pagas no período: ' + gDesp.map(([k, x]) => esc(k) + ' ' + brl(x.desp)).join(' · ') + '. Boleto de fornecedor (compra de mercadoria), empréstimo, DAS e taxas de cartão não descontam de novo: já entram no custo.'
+        : 'Nenhuma despesa paga no período. Quando você marcar como paga uma conta de aluguel, energia, salários etc., ela desconta aqui e dá o lucro líquido.';
+      dre.after(p);
+    }
+    /* 2) o cartão do topo "Lucro estimado" passa a mostrar o lucro líquido */
+    for (const st of tab.querySelectorAll('.stats > *')) {
+      const t = [...st.querySelectorAll('*')].find(e => e.children.length === 0 && e.textContent.trim() === 'Lucro estimado');
+      if (!t) continue;
+      t.textContent = 'Lucro líquido';
+      const v = [...st.querySelectorAll('*')].find(e => e.children.length === 0 && e.textContent.trim() === brl(L.lucro));
+      if (v) v.textContent = brl(liq);
+      const ch = st.querySelector('.st-c'); if (ch) ch.remove();   // a comparação era do lucro sem as contas
+      const sb = st.querySelector('.st-s'); if (sb) sb.textContent = L.liq ? 'margem líquida ' + nTxt(liq / L.liq * 100, 1) + '%' : 'com as contas pagas';
+      if (liq < 0) { st.classList.remove('g3'); st.classList.add('g5'); }
+      break;
+    }
+    /* 3) cartão novo: contas do período */
+    const pc = Object.entries(C.grupos).sort((a, b) => (b[1].pg + b[1].ap) - (a[1].pg + a[1].ap));
+    const linhaProx = c => '<div><small' + (c.venc < C.hoje ? ' class="r"' : '') + '>' + (c.venc === C.hoje ? 'hoje' : dBr(c.venc)) + '</small><span>' + esc(c.forn || c.desc || '') + (c.forn && c.desc && c.desc.indexOf(c.forn) !== 0 ? ' <small class="muted">' + esc(c.desc) + '</small>' : '') + '</span><b>' + brl(c.valor) + '</b></div>';
+    const lista = C.venc.slice().sort((a, b) => a.venc.localeCompare(b.venc)).concat(C.prox).slice(0, 8);
+    const el = document.createElement('div'); el.className = 'card rcont'; el.style.marginTop = '1rem';
+    el.innerHTML = '<div class="top"><h2>' + ic('receipt') + ' Contas a pagar no período</h2><button type="button" class="mini" data-rvf>Abrir contas a pagar</button></div>' +
+      '<div class="kpis"><div class="kpi"><small>Pago no período</small><b>' + brl(somaV(C.pagas)) + '</b><small>' + C.pagas.length + (C.pagas.length === 1 ? ' conta' : ' contas') + ' · ' + brl(C.despTot) + ' de despesas</small></div>' +
+      '<div class="kpi"><small>Falta pagar no período</small><b>' + brl(somaV(C.aPagar)) + '</b><small>' + C.aPagar.length + (C.aPagar.length === 1 ? ' conta vence' : ' contas vencem') + ' nessas datas</small></div>' +
+      '<div class="kpi"><small>Vencidas (não pagas)</small><b style="color:' + (C.venc.length ? 'var(--red)' : 'inherit') + '">' + brl(somaV(C.venc)) + '</b><small>' + C.venc.length + (C.venc.length === 1 ? ' conta' : ' contas') + '</small></div>' +
+      '<div class="kpi"><small>Próximos 7 dias</small><b>' + brl(somaV(C.sete)) + '</b><small>' + C.sete.length + (C.sete.length === 1 ? ' conta' : ' contas') + '</small></div></div>' +
+      '<div class="ovgrid" style="margin-top:.6rem"><div>' +
+        (pc.length ? '<div style="overflow:auto"><table class="tbl" style="margin-top:.3rem"><tr><th>Grupo</th><th class="n">Pago</th><th class="n">Desconta do lucro</th><th class="n">Falta pagar</th></tr>' +
+          pc.map(([k, x]) => '<tr><td><b class="pcat">' + ic(x.icone) + esc(k) + '</b></td><td class="n">' + brl(x.pg) + '</td><td class="n">' + (x.desp ? brl(x.desp) : '<small>—</small>') + '</td><td class="n" style="color:' + (x.ap ? 'var(--red)' : 'inherit') + '">' + (x.ap ? brl(x.ap) : '—') + '</td></tr>').join('') + '</table></div>'
+          : '<p class="empty" style="padding:1rem 0">Nenhuma conta paga ou vencendo nessas datas.</p>') + '</div>' +
+      '<div><h3 style="margin:.2rem 0 0;font-size:.95rem">Próximas contas</h3>' + (lista.length ? '<div class="prox">' + lista.map(linhaProx).join('') + '</div>' : '<p class="empty" style="padding:1rem 0">Nada em aberto.</p>') + '</div></div>';
+    const ref = dre && dre.closest('.card');
+    if (ref) ref.after(el); else tab.appendChild(el);
+    el.querySelector('[data-rvf]').addEventListener('click', () => showTab('fin'));
+    paintIcons(tab);
+  }
+  /* planilha de lucro: inclui despesas pagas e lucro líquido */
+  const origLucroCsv = lucroCsv;
+  lucroCsv = function () {
+    const origCsv = csv;
+    csv = function (nome, rows) {
+      try {
+        const C = contasRel(), i = rows.findIndex(r => r[0] === 'Lucro estimado');
+        if (i >= 0) {
+          const lu = rows[i][1], m = rows[i + 1] && rows[i + 1][0] === 'Margem' ? 2 : 1;
+          const L = analisa(baseLucro(iso => noPer(dayKey(iso)))), liq = L.lucro - C.despTot;
+          rows.splice(i, m, ['Lucro das vendas', lu], ['Despesas pagas (contas)', moneyTxt(C.despTot)], ['Lucro líquido', moneyTxt(liq)], ['Margem líquida', L.liq ? nTxt(liq / L.liq * 100, 1) + '%' : '']);
+          rows[0][0] = 'Lucro e rentabilidade (com as contas pagas)';
+        }
+      } catch (e) { console.warn(e); }
+      return origCsv.call(this, nome, rows);
+    };
+    try { return origLucroCsv.apply(this, arguments); } finally { csv = origCsv; }
+  };
 
   /* ================= janela da conta: caixa "Ler boleto" ================= */
   let lido = null;          // boleto lido na janela aberta
