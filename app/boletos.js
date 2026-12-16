@@ -4,7 +4,9 @@
    - "Ler boleto": leitor de código de barras (o mesmo do caixa), linha digitável colada/digitada,
      câmera ou foto. Tira do código: valor, vencimento e banco. Confere os dígitos verificadores.
    - Cadastro de fornecedores (lista "fornecedores", vai para a nuvem junto com as contas).
-     O sistema aprende o boleto de cada fornecedor e sugere o fornecedor no próximo boleto. */
+     O sistema aprende o boleto de cada fornecedor e sugere o fornecedor no próximo boleto.
+   - Notas recebidas: as notas que a SEFAZ manda para o CNPJ da loja (servidor, função "nfe") viram
+     contas a pagar (parcelas) e entrada no estoque, sem digitar. */
 (() => {
   'use strict';
   if (window.__mauroBoletos) return;
@@ -322,6 +324,20 @@
 .fornc .fl{color:var(--muted);font-size:.86rem}
 .fornc .fv{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.2rem}
 .fornc .fb{display:flex;gap:.35rem;margin-top:auto;padding-top:.45rem;flex-wrap:wrap}
+.nfabas{display:flex;gap:.4rem;margin:0 0 .7rem;flex-wrap:wrap}
+.nfabas button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:.45rem .9rem;font-weight:700;display:inline-flex;gap:.4rem;align-items:center;cursor:pointer;color:inherit}
+.nfabas button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.nfabas .nfn{background:var(--red);color:#fff;border-radius:999px;padding:0 .45rem;font-size:.78rem}
+.nfbar{display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap;margin:.7rem 0 .3rem;font-size:.86rem}
+.nfbar>span{display:flex;align-items:center;gap:.35rem}
+.nfchips{display:flex;gap:.35rem;margin:.3rem 0 .5rem}.nfchips .on{background:#edf0ff;border-color:var(--blue);color:var(--blue)}
+.nftab{overflow-x:auto}.nftab tr[data-nf]{cursor:pointer}.nftab tr[data-nf]:hover td{background:#f7f8ff}
+.nfh{display:flex;align-items:center;gap:.4rem;margin:1rem 0 .4rem;font-size:1rem;flex-wrap:wrap}
+.nfdups{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.5rem}
+.nfdups span{border:1px solid var(--line);border-radius:.65rem;padding:.45rem .6rem;display:flex;flex-direction:column}
+.nfdups small{color:var(--muted);font-size:.76rem}
+.nfacts{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem}
+.nfent select{width:100%;min-width:250px;max-width:360px}.nfent input{width:90px}.nfent td:first-child{max-width:300px}
 `;
   document.head.appendChild(css);
   ICONS.cam = '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>';
@@ -517,6 +533,21 @@
     paintIcons(out);
     if (dup) { const ab = document.getElementById('bolDupAbre'); if (ab) ab.addEventListener('click', () => { $('dlg').close(); openConta(dup); }); sound('error'); return 'dup'; }
     if (origem === 'editar') return;
+    // parcela já lançada por uma nota fiscal recebida, com o mesmo valor e vencimento próximo: junta o boleto nela
+    const dd = (a, z) => Math.abs((new Date(a + 'T12:00') - new Date(z + 'T12:00')) / 864e5);
+    const par = !inp.dataset.conta && b.valor && b.venc ? contas.find(c => c.nota && !c.bol && !c.pago && Math.abs(c.valor - b.valor) < .01 && dd(c.venc, b.venc) <= 5) : null;
+    if (par) {
+      out.insertAdjacentHTML('beforeend', '<div class="boldup" style="border-color:#bfe5cf;background:#f1fbf5;color:inherit"><b style="color:var(--green)">' + ic('receipt') + ' Essa parcela já veio da nota fiscal</b>' +
+        '<span>' + esc(par.desc) + ' · ' + brl(par.valor) + ' · vence ' + dBr(par.venc) + '</span>' +
+        '<button type="button" class="mini primary" id="bolJunta">' + ic('check') + ' Juntar o boleto a essa parcela</button></div>');
+      paintIcons(out);
+      document.getElementById('bolJunta').addEventListener('click', () => {
+        par.bol = {barras:b.barras, linha:b.linha, banco:b.banco, nome:b.nomeBanco};
+        if (b.venc && par.venc !== b.venc) par.venc = b.venc;
+        const f = par.fornId && fornById(par.fornId); if (f) { aprender(f, b); saveForn(); }
+        saveFin(); $('dlg').close(); renderFin(); sound('ok'); feedback('Boleto juntado à parcela da nota.');
+      });
+    }
     if (b.valor) setVal('kV', moneyTxt(b.valor));
     if (b.venc) setVal('kVe', b.venc);
     const kF = document.getElementById('kF'), kD = document.getElementById('kD');
@@ -643,8 +674,10 @@
     if (!z) return '';
     if (z.erro) return '<p class="bolerr">' + ic('alert') + ' Não consegui falar com a SEFAZ: ' + esc(z.erro) + '</p>';
     const bom = z.cStat === '137' || z.cStat === '138';
+    if (z.esperando) return '<p class="hint" style="margin:.6rem 0 0">' + ic('check') + ' Conexão com a SEFAZ ok. A próxima busca de notas é a partir de ' + new Date(z.espera_ate).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}) + '.</p>';
+    const k = (z.novas || 0) + (z.completas || 0);
     return '<p class="' + (bom ? 'hint' : 'bolerr') + '" style="margin:.6rem 0 0">' + ic(bom ? 'check' : 'alert') + ' SEFAZ respondeu: ' + esc(z.xMotivo || ('código ' + z.cStat)) +
-      (z.cStat === '138' ? ' · ' + z.documentos + ' documento' + (z.documentos === 1 ? '' : 's') + ' encontrado' + (z.documentos === 1 ? '' : 's') : '') + '</p>';
+      (bom ? ' · ' + k + ' nota' + (k === 1 ? '' : 's') + ' nova' + (k === 1 ? '' : 's') + '. Veja em <b>Notas recebidas</b>.' : '') + '</p>';
   }
   function certDlg() {
     openDlg('Certificado digital', '<p class="hint" style="margin-top:0">Com o certificado <b>A1 (e-CNPJ)</b> da loja, o sistema busca sozinho na SEFAZ as notas que os fornecedores emitiram para a loja. O arquivo e a senha vão direto para o servidor da loja e ficam guardados cifrados. Nada fica salvo neste aparelho.</p>' +
@@ -652,11 +685,15 @@
       '<label style="margin-top:.9rem">Arquivo do certificado (.pfx ou .p12)<input type="file" id="ctArq" accept=".pfx,.p12,application/x-pkcs12"></label>' +
       '<label>Senha do certificado<input type="password" id="ctSenha" autocomplete="new-password" spellcheck="false" placeholder="A senha que você usa para instalar o certificado"></label>' +
       '<p style="margin-top:.7rem;display:flex;gap:.5rem;flex-wrap:wrap"><button type="button" class="primary" id="ctEnviar">' + ic('lock') + ' Enviar e conferir</button><button type="button" class="mini" id="ctApagar" hidden>' + ic('trash') + ' Remover certificado</button></p>' +
-      '<div id="ctOut"></div>', null, null);
+      '<div id="ctAutoBox"></div><div id="ctOut"></div>', null, null);
     const atual = document.getElementById('ctAtual'), out = document.getElementById('ctOut'), arq = document.getElementById('ctArq'), sen = document.getElementById('ctSenha'), btn = document.getElementById('ctEnviar'), del = document.getElementById('ctApagar');
     const falha = e => '<p class="bolerr">' + ic('alert') + ' ' + (e.login ? 'Entre na <b>Nuvem</b> (botão no alto do app) com o e-mail do dono da loja.' : e.negado ? 'Só o e-mail do dono da loja pode cuidar do certificado.' : 'Sem conexão com o servidor. Tente de novo.') + '</p>';
     const pinta = el => { paintIcons(el); };
-    nfeApi({action:'status'}).then(j => { atual.innerHTML = certHTML(j.certificado); del.hidden = !j.certificado; pinta(atual); })
+    nfeApi({action:'status'}).then(j => {
+      atual.innerHTML = certHTML(j.certificado); del.hidden = !j.certificado; pinta(atual);
+      if (j.certificado && j.estado) { NF.estado = Object.assign(NF.estado || {}, j.estado); const bx = document.getElementById('ctAutoBox'); bx.innerHTML = cienciaAutoHTML();
+        document.getElementById('ctAuto').addEventListener('change', async ev => { const v = ev.target.checked; try { const r = await nfeApi({action:'config', ciencia_auto:v}); if (r.ok) { NF.estado.ciencia_auto = v; feedback(v ? 'Ciência automática ligada.' : 'Ciência automática desligada.'); } } catch { ev.target.checked = !v; feedback('Sem conexão. Tente de novo.', true); } }); }
+    })
       .catch(e => { atual.innerHTML = falha(e); pinta(atual); });
     btn.addEventListener('click', async () => {
       const f = arq.files && arq.files[0];
@@ -684,8 +721,238 @@
     });
   }
 
+  /* ================= notas recebidas (SEFAZ) =================
+     O servidor da loja baixa sozinho as notas emitidas para o CNPJ da loja (função "nfe", tabela nfe_notas).
+     Aqui: lista, detalhe com itens e parcelas, "Lançar parcelas" em Contas a pagar e "Dar entrada no estoque".
+     O que foi feito fica marcado na nota (servidor) e nas contas (c.nota). */
+  const SB_REST = 'https://enjzzwhjvgxiihmteuyu.supabase.co/rest/v1/';
+  async function sbGet(caminho) {
+    const t = await window.mauroNuvemToken();
+    const r = await fetch(SB_REST + caminho, {headers:{apikey:NFE_KEY, Authorization:'Bearer ' + t}});
+    if (!r.ok) throw Error('rede');
+    return r.json();
+  }
+  async function sbRpc(fn, args) {
+    const t = await window.mauroNuvemToken();
+    const r = await fetch(SB_REST + 'rpc/' + fn, {method:'POST', headers:{apikey:NFE_KEY, Authorization:'Bearer ' + t, 'Content-Type':'application/json'}, body:JSON.stringify(args)});
+    if (!r.ok) throw Error('rede');
+  }
+  const NF = window.MauroNotas = {lista:null, estado:null, erro:'', buscando:false, filtro:'pend'};
+  const temNuvem = () => typeof window.mauroNuvemToken === 'function';
+  async function carregarNotas() {
+    if (!temNuvem()) { NF.erro = 'login'; return; }
+    try {
+      const [l, e] = await Promise.all([
+        sbGet('nfe_notas?select=chave,emit_cnpj,emit_nome,numero,serie,emissao,valor,situacao,completa,dados,ciencia_em,ciencia_cstat,ciencia_motivo,lancada_em,entrada_em&order=emissao.desc.nullslast&limit=300'),
+        sbGet('nfe_estado?select=ult_nsu,ultima,espera_ate,cstat,motivo,ciencia_auto&id=eq.1')]);
+      NF.lista = l; NF.estado = e[0] || null; NF.erro = '';
+    } catch (e) { NF.erro = e.login ? 'login' : 'rede'; }
+  }
+  const ENTRADA_ON = false; // dono pediu (16/12): por enquanto só as parcelas; a entrada no estoque fica guardada para depois
+  const PRAZO = 10 * 864e5;
+  const contasDaNota = ch => contas.filter(c => c.nota && c.nota.chave === ch);
+  const lancada = n => !!n.lancada_em || contasDaNota(n.chave).length > 0;
+  const noPrazo = n => n.emissao && Date.now() - new Date(n.emissao).getTime() < PRAZO;
+  const pendente = n => n.situacao === 'autorizada' && (n.completa ? !(lancada(n) && (n.entrada_em || !ENTRADA_ON)) : noPrazo(n));
+  const dtBr = iso => iso ? new Date(iso).toLocaleDateString('pt-BR') : '';
+  const hrBr = iso => iso ? new Date(iso).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : '';
+  const nomeEmit = n => { const f = fornByCnpj(n.emit_cnpj); return f ? f.nome : bonito((n.dados && n.dados.emit && n.dados.emit.fant) || n.emit_nome || 'Sem nome'); };
+  const mesNota = n => n.chave.slice(4, 6) + '/20' + n.chave.slice(2, 4);
+  function stNota(n) {
+    if (n.situacao !== 'autorizada') return ['Cancelada', 'r'];
+    if (!n.completa) return n.ciencia_em ? ['Aguardando XML', 'b'] : noPrazo(n) ? ['Só o resumo', 'b'] : ['Só o resumo', 'k'];
+    const l = lancada(n), e = !!n.entrada_em || !ENTRADA_ON;
+    return l && e ? ['Tudo feito', 'g'] : l ? ['Falta estoque', ''] : e ? ['Falta lançar contas', ''] : ['Nova', 'r'];
+  }
+  /* busca na SEFAZ (o servidor respeita a espera de 1 hora; aqui só pedimos se já passou) */
+  async function sincronizarNotas(manual) {
+    if (NF.buscando || !temNuvem()) return;
+    const e = NF.estado;
+    if (!manual && e && (e.espera_ate && new Date(e.espera_ate) > new Date())) return;
+    NF.buscando = true; if (curTab === 'forn') renderForn();
+    let r = null;
+    try { r = await nfeApi({action:'sincronizar'}); } catch (x) { r = {ok:false, erro: x.negado ? 'negado' : 'rede'}; }
+    NF.buscando = false; NF.ultimaBusca = r;
+    await carregarNotas(); badgeNotas();
+    if (curTab === 'forn') renderForn();
+    return r;
+  }
+  function badgeNotas() {
+    const bf = document.querySelector('#nav [data-btab="forn"]'); if (!bf) return;
+    let b = bf.querySelector('#bdNf'); if (!b) { bf.insertAdjacentHTML('beforeend', '<b class="asb2" id="bdNf" hidden></b>'); b = bf.querySelector('#bdNf'); }
+    const n = (NF.lista || []).filter(x => x.completa && pendente(x)).length; b.hidden = !n; b.textContent = n;
+  }
+  function buscaTxt() {
+    const e = NF.estado, z = NF.ultimaBusca && NF.ultimaBusca.sefaz;
+    if (NF.buscando) return 'Buscando na SEFAZ…';
+    if (!e || !e.ultima) return 'Ainda não buscou nenhuma vez.';
+    let t = 'Última busca ' + hrBr(e.ultima);
+    if (e.espera_ate && new Date(e.espera_ate) > new Date()) t += ' · próxima a partir de ' + new Date(e.espera_ate).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}) + ' (regra da SEFAZ: 1 hora entre buscas)';
+    if (z && !z.esperando && z.ok) t += ' · ' + (z.novas + z.completas ? (z.novas + z.completas) + ' nota' + (z.novas + z.completas > 1 ? 's' : '') + ' nova' + (z.novas + z.completas > 1 ? 's' : '') + ' ou atualizada' + (z.novas + z.completas > 1 ? 's' : '') : 'nada novo');
+    return t;
+  }
+  function notasHTML() {
+    if (NF.erro === 'login' || !temNuvem()) return '<p class="empty">' + ic('lock') + '<b>Entre na Nuvem para ver as notas.</b><br>As notas chegam pelo servidor da loja: use o botão <b>Nuvem</b> no alto do app.</p>';
+    if (!NF.lista) return '<p class="hint">' + (NF.erro ? 'Sem conexão com o servidor. Tente de novo.' : 'Carregando as notas…') + '</p>';
+    const z = NF.ultimaBusca;
+    const erroBusca = z && (z.erro || (z.sefaz && z.sefaz.erro)) ? '<p class="bolerr">' + ic('alert') + ' ' + (z.erro === 'negado' ? 'Seu login não tem acesso às notas.' : z.erro === 'sem_certificado' ? 'Falta o certificado digital: o dono envia em <b>Certificado digital</b>.' : 'A busca não deu certo agora: ' + esc(z.erro || z.sefaz.erro)) + '</p>' : '';
+    const q = norm(fF.q);
+    const l = NF.lista.filter(n => (NF.filtro === 'todas' || pendente(n)) && (!q || norm(nomeEmit(n) + ' ' + n.emit_nome + ' ' + n.emit_cnpj + ' ' + n.numero).includes(q)));
+    const np = NF.lista.filter(pendente).length;
+    const linha = n => { const st = stNota(n), d = n.dados || {};
+      return '<tr data-nf="' + n.chave + '"><td><b>' + esc(nomeEmit(n)) + '</b><br><small class="muted">NF ' + numNota(n.numero) + (n.serie > 1 ? ' série ' + n.serie : '') + ' · CNPJ ' + esc(cnpjFmt(n.emit_cnpj)) + '</small></td>' +
+        '<td>' + dtBr(n.emissao) + '</td><td class="n"><b>' + brl(n.valor) + '</b></td>' +
+        '<td class="n">' + (n.completa ? (d.itens || []).length + ' ite' + ((d.itens || []).length === 1 ? 'm' : 'ns') + (d.dups && d.dups.length ? '<br><small class="muted">' + d.dups.length + ' parcela' + (d.dups.length > 1 ? 's' : '') + '</small>' : '') : '<small class="muted">—</small>') + '</td>' +
+        '<td><span class="badge ' + st[1] + '">' + st[0] + '</span></td><td><button type="button" class="mini" data-nf="' + n.chave + '">Abrir</button></td></tr>'; };
+    return '<div class="nfbar"><span class="muted">' + ic('clock') + ' ' + esc(buscaTxt()) + '</span><button type="button" class="mini primary" id="nfBusca"' + (NF.buscando ? ' disabled' : '') + '>' + ic('repeat') + ' Buscar agora</button></div>' + erroBusca +
+      '<div class="nfchips"><button type="button" class="mini' + (NF.filtro === 'pend' ? ' on' : '') + '" data-nff="pend">A fazer (' + np + ')</button><button type="button" class="mini' + (NF.filtro === 'todas' ? ' on' : '') + '" data-nff="todas">Todas (' + NF.lista.length + ')</button></div>' +
+      (l.length ? '<div class="nftab"><table class="tbl"><tr><th>Fornecedor · nota</th><th>Emissão</th><th class="n">Valor</th><th class="n">Itens</th><th>Situação</th><th></th></tr>' + l.map(linha).join('') + '</table></div>'
+        : '<p class="empty">' + ic('check') + '<b>' + (NF.lista.length ? 'Nenhuma nota a fazer.' : 'Nenhuma nota ainda.') + '</b><br>' + (NF.lista.length ? 'Veja <b>Todas</b> para as antigas.' : 'Quando um fornecedor emitir nota para o CNPJ da loja, ela aparece aqui.') + '</p>');
+  }
+  /* fornecedor da nota: acha pelo CNPJ ou cadastra com os dados da própria nota */
+  function fornDaNota(n) {
+    let f = fornByCnpj(n.emit_cnpj); const e = (n.dados && n.dados.emit) || {};
+    if (!f) {
+      let nome = bonito(e.fant || n.emit_nome || 'Fornecedor').slice(0, 50);
+      if (fornByNome(nome)) nome = (nome + ' ' + n.emit_cnpj.slice(8, 12)).slice(0, 50);
+      f = {id:uid(), nome, cnpj:n.emit_cnpj, fone:so(e.fone), contato:'', obs:'', chaves:[], criado:new Date().toISOString(),
+        razao:bonito(n.emit_nome), endereco:[bonito(e.cidade), e.uf].filter(Boolean).join('/'), email:'', situacao:''};
+      forns().push(f);
+    }
+    guardarNota(f, {chave:n.chave, numero:n.numero, serie:n.serie, mes:mesNota(n)});
+    saveForn();
+    return f;
+  }
+  function lancarParcelas(n) {
+    const d = n.dados || {}, f = fornDaNota(n), ja = contasDaNota(n.chave);
+    const g = planos.find(x => x.id === 'com'), k = g && g.cats.find(x => /mercadoria/i.test(x.nome));
+    const dups = d.dups && d.dups.length ? d.dups : [{n:'', venc:dayKey(new Date(n.emissao || Date.now())), valor:n.valor}];
+    let novas = 0;
+    dups.forEach((p, i) => {
+      if (ja.some(c => c.venc === p.venc && Math.abs(c.valor - p.valor) < .01)) return;
+      contas.push({id:uid(), desc:(f.nome + ' · NF ' + numNota(n.numero) + (dups.length > 1 ? ' ' + (i + 1) + '/' + dups.length : '')).slice(0, 60), valor:Math.round(p.valor * 100) / 100, venc:p.venc,
+        gid:g ? g.id : planos[0].id, cid:k ? k.id : '', forn:f.nome, fornId:f.id, obs:(p.n ? 'Parcela ' + p.n + ' da ' : '') + 'NF ' + numNota(n.numero), rec:null, criada:new Date().toISOString(),
+        nota:{chave:n.chave, numero:n.numero, serie:n.serie, mes:mesNota(n)}});
+      novas++;
+    });
+    saveFin(); sbRpc('nfe_marcar', {p_chave:n.chave, p_campo:'lancada', p_valor:true}).catch(() => {});
+    n.lancada_em = new Date().toISOString();
+    return novas;
+  }
+  /* produto do sistema para cada item da nota: memória do fornecedor (código dele) > código de barras > nome parecido */
+  const apOpcoes = () => { const l = [];
+    for (const p of products) { for (const a of p.apres) l.push({v:p.id + '|' + a.id, t:p.nome + (apNome(a) ? ' · ' + apNome(a) : ''), ean:a.ean || ''});
+      if (vendeGr(p)) l.push({v:p.id + '|g', t:p.nome + ' · granel (kg)', ean:''}); }
+    return l.sort((a, b) => a.t.localeCompare(b.t)); };
+  function palpite(it, f, ops) {
+    const m = f.mapa && f.mapa[it.cod]; if (m && ops.some(o => o.v === m.v)) return {v:m.v, fator:m.fator || 1, como:'memoria'};
+    if (it.ean) { const o = ops.find(o => o.ean === it.ean); if (o) return {v:o.v, fator:1, como:'ean'}; }
+    const pal = s => new Set(norm(s).split(/[^a-z0-9]+/).filter(w => w.length > 2));
+    const a = pal(it.nome); let best = null, bs = 0;
+    for (const o of ops) { const b = pal(o.t); let c = 0; for (const w of a) if (b.has(w)) c++; const s = c / Math.max(1, Math.min(a.size, b.size)); if (s > bs) { bs = s; best = o; } }
+    return bs >= .6 ? {v:best.v, fator:1, como:'nome'} : {v:'', fator:1, como:''};
+  }
+  function entradaNota(n, depois) {
+    const d = n.dados || {}, itens = d.itens || [], f = fornDaNota(n), ops = apOpcoes();
+    const optHTML = sel => '<option value="">— não dar entrada —</option>' + ops.map(o => '<option value="' + o.v + '"' + (o.v === sel ? ' selected' : '') + '>' + esc(o.t) + '</option>').join('');
+    const rows = itens.map(it => ({it, ...palpite(it, f, ops)}));
+    const COMO = {memoria:'como da outra vez', ean:'pelo código de barras', nome:'pelo nome (confira)'};
+    openDlg('Entrada no estoque · NF ' + numNota(n.numero),
+      '<p class="hint" style="margin-top:0">' + esc(f.nome) + ' · ' + itens.length + ' ite' + (itens.length === 1 ? 'm' : 'ns') + '. Escolha o produto do sistema de cada item. Se o fornecedor vende em caixa ou fardo, mude a <b>quantidade que entra</b> (ex.: 2 fardos de 12 = 24). O sistema lembra na próxima nota deste fornecedor.</p>' +
+      '<div class="nftab"><table class="tbl nfent"><tr><th>Item da nota</th><th>Produto no sistema</th><th class="n">Na nota</th><th>Entra no estoque</th><th>Custo un. (R$)</th></tr>' +
+      rows.map((r, i) => '<tr><td><b>' + esc(r.it.nome) + '</b><br><small class="muted">cód. ' + esc(r.it.cod) + (r.it.ean ? ' · ' + esc(r.it.ean) : '') + '</small></td>' +
+        '<td><select data-ni="' + i + '" data-k="v">' + optHTML(r.v) + '</select>' + (r.como ? '<br><small class="' + (r.como === 'nome' ? 'muted' : 'bolok') + '">' + COMO[r.como] + '</small>' : '') + '</td>' +
+        '<td class="n">' + nTxt(r.it.qtd, 3) + ' ' + esc(r.it.un) + '<br><small class="muted">' + brl(r.it.custo) + '/' + esc(r.it.un.toLowerCase()) + '</small></td>' +
+        '<td><input data-ni="' + i + '" data-k="q" inputmode="decimal" value="' + esc(nTxt(r.it.qtd * r.fator, 3)) + '"></td>' +
+        '<td><input data-ni="' + i + '" data-k="c" inputmode="decimal" value="' + moneyTxt(Math.round(r.it.custo / r.fator * 100) / 100) + '"></td></tr>').join('') + '</table></div>' +
+      '<p class="hint">O custo já inclui IPI, ST, frete e descontos da nota, dividido pela quantidade.</p>',
+      'Dar entrada', () => {
+        const el = (i, k) => document.querySelector('[data-ni="' + i + '"][data-k="' + k + '"]');
+        const ok = [];
+        rows.forEach((r, i) => { const v = el(i, 'v').value; if (!v) return; const g = v.endsWith('|g'); const q = g ? kgv(el(i, 'q').value) : Math.round(m0(el(i, 'q').value)); if (q > 0) ok.push({r, v, q, c:money(el(i, 'c').value), g}); });
+        if (!ok.length) return dlgErr('Escolha o produto de pelo menos um item.');
+        const obs = ('NF ' + numNota(n.numero) + ' ' + f.nome).slice(0, 60);
+        f.mapa = f.mapa || {};
+        for (const x of ok) {
+          const [pid, aid] = x.v.split('|'), p = prodById(pid); if (!p) continue;
+          if (x.g) { if (x.c > 0) p.granel.custoKg = x.c; p.granel.estoque = r3((p.granel.estoque || 0) + x.q); addMov(p, 'entrada', x.q, obs, 'granel', 'kg'); }
+          else { const a = apById(p, aid); if (!a) continue; if (x.c > 0) a.custo = x.c; a.estoque = (a.estoque || 0) + x.q; addMov(p, 'entrada', x.q, obs, apNome(a), 'un'); }
+          f.mapa[x.r.it.cod] = {v:x.v, fator: x.r.it.qtd > 0 ? Math.round(x.q / x.r.it.qtd * 1000) / 1000 : 1};
+        }
+        saveAll(); saveForn(); sound('ok'); feedback('Entrada de ' + ok.length + (ok.length === 1 ? ' item' : ' itens') + ' feita.');
+        sbRpc('nfe_marcar', {p_chave:n.chave, p_campo:'entrada', p_valor:true}).catch(() => {});
+        n.entrada_em = new Date().toISOString(); badgeNotas();
+        if (curTab === 'forn') renderForn(); if (depois) setTimeout(depois, 50);
+      }, true);
+    paintIcons(document.getElementById('dlgBody'));
+  }
+  function abrirNota(n) {
+    const d = n.dados || {}, st = stNota(n), itens = d.itens || [], dups = d.dups || [], cs = contasDaNota(n.chave);
+    const e = d.emit || {}, f = fornByCnpj(n.emit_cnpj);
+    let corpo = '<div class="notabox" style="margin-top:0"><span class="nfi">' + ic('receipt') + '</span><div><b>' + esc(nomeEmit(n)) + '</b> · NF ' + numNota(n.numero) + (n.serie > 1 ? ' série ' + n.serie : '') +
+      ' <span class="badge ' + st[1] + '">' + st[0] + '</span><small>' + esc(bonito(n.emit_nome)) + ' · CNPJ ' + esc(cnpjFmt(n.emit_cnpj)) + (e.cidade ? ' · ' + esc(bonito(e.cidade)) + '/' + esc(e.uf) : '') + (f ? '' : ' · <b>fornecedor novo</b>') + '</small>' +
+      '<small>Emitida em ' + dtBr(n.emissao) + ' · <b>' + brl(n.valor) + '</b></small><small>Chave ' + esc(n.chave) + '</small></div></div>';
+    if (n.situacao !== 'autorizada') corpo += '<p class="bolerr">' + ic('alert') + ' Essa nota foi cancelada pelo fornecedor. Não lance contas nem dê entrada.</p>';
+    else if (!n.completa) {
+      corpo += n.ciencia_em ? '<p class="hint">' + ic('check') + ' Ciência enviada em ' + hrBr(n.ciencia_em) + '. A SEFAZ libera o XML completo (itens e parcelas) em alguns minutos.</p><p><button type="button" class="mini primary" id="nfBaixar">' + ic('down') + ' Buscar o XML agora</button></p>'
+        : noPrazo(n) ? '<p class="hint">Por enquanto a SEFAZ só mandou o <b>resumo</b>. Para receber os itens e as parcelas, a loja precisa dar <b>ciência da operação</b> (avisa à SEFAZ que a loja viu a nota; não confirma nem recusa a compra).</p>' +
+          (n.ciencia_cstat ? '<p class="bolerr">' + ic('alert') + ' Última tentativa: ' + esc(n.ciencia_cstat + ' ' + (n.ciencia_motivo || '')) + '</p>' : '') +
+          '<p><button type="button" class="mini primary" id="nfCiencia">' + ic('check') + ' Dar ciência e baixar a nota</button></p>'
+        : '<p class="hint">Só o <b>resumo</b> desta nota chegou e o prazo de ciência (10 dias) já passou, então a SEFAZ não libera mais os itens por aqui. Você ainda pode lançar a conta a pagar com o valor total.</p><p><button type="button" class="mini" id="nfUma">' + ic('file') + ' Lançar como uma conta</button></p>';
+    } else {
+      corpo += '<h3 class="nfh">' + ic('box') + ' Itens (' + itens.length + ')' + (ENTRADA_ON && n.entrada_em ? ' <span class="badge g">entrada feita ' + dtBr(n.entrada_em) + '</span>' : '') + '</h3>' +
+        '<div class="nftab"><table class="tbl"><tr><th>Produto</th><th class="n">Qtd</th><th class="n">Custo un.</th><th class="n">Total</th></tr>' +
+        itens.map(it => '<tr><td>' + esc(it.nome) + '<br><small class="muted">cód. ' + esc(it.cod) + (it.ean ? ' · ' + esc(it.ean) : '') + '</small></td><td class="n">' + nTxt(it.qtd, 3) + ' ' + esc(it.un) + '</td><td class="n">' + brl(it.custo) + '</td><td class="n">' + brl(it.vtot - it.desc) + '</td></tr>').join('') + '</table></div>' +
+        '<h3 class="nfh">' + ic('file') + ' Pagamento' + (cs.length ? ' <span class="badge g">' + cs.length + ' conta' + (cs.length > 1 ? 's' : '') + ' lançada' + (cs.length > 1 ? 's' : '') + '</span>' : '') + '</h3>' +
+        (dups.length ? '<div class="nfdups">' + dups.map((p, i) => '<span><small>Parcela ' + (i + 1) + (p.n ? ' (' + esc(p.n) + ')' : '') + '</small><b>' + brl(p.valor) + '</b><small>vence ' + dBr(p.venc) + '</small></span>').join('') + '</div>'
+          : '<p class="hint">A nota não traz parcelas (pagamento à vista ou combinado fora da nota). Ao lançar, vira uma conta de ' + brl(n.valor) + ' com vencimento na data da nota; ajuste depois se precisar.</p>') +
+        (d.obs ? '<p class="hint"><b>Observação da nota:</b> ' + esc(d.obs) + '</p>' : '') +
+        '<p class="nfacts"><button type="button" class="primary" id="nfLanca"' + (cs.length ? ' disabled' : '') + '>' + ic('file') + (cs.length ? ' Contas já lançadas' : ' Lançar ' + (dups.length || 1) + (dups.length > 1 ? ' parcelas' : ' conta') + ' em Contas a pagar') + '</button>' +
+        (cs.length ? '<button type="button" class="mini" id="nfVer">' + ic('file') + ' Ver nas Contas a pagar</button>' : '') +
+        (ENTRADA_ON ? '<button type="button" class="accent" id="nfEnt">' + ic('box') + (n.entrada_em ? ' Dar entrada de novo' : ' Dar entrada no estoque') + '</button>' : '') + '</p>';
+    }
+    openDlg('Nota fiscal recebida', corpo, null, null, true);
+    const body = document.getElementById('dlgBody'); paintIcons(body);
+    const $b = id => document.getElementById(id);
+    if ($b('nfLanca')) $b('nfLanca').addEventListener('click', () => {
+      const k = lancarParcelas(n); sound('ok'); feedback(k ? k + (k > 1 ? ' contas lançadas' : ' conta lançada') + ' em Contas a pagar.' : 'As contas desta nota já estavam lançadas.');
+      badgeNotas(); renderForn(); abrirNota(n);
+    });
+    if ($b('nfVer')) $b('nfVer').addEventListener('click', () => {
+      const vs = cs.map(c => c.venc).sort(), ult = vs[vs.length - 1].split('-').map(Number); $('dlg').close();
+      fFin.q = 'NF ' + numNota(n.numero); fFin.st = ''; fFin.de = vs[0].slice(0, 8) + '01'; fFin.ate = dayKey(new Date(ult[0], ult[1], 0, 12)); showTab('fin');
+    });
+    if ($b('nfEnt')) $b('nfEnt').addEventListener('click', () => { if (n.entrada_em && !confirm('A entrada desta nota já foi feita em ' + dtBr(n.entrada_em) + '. Dar entrada de novo soma o estoque outra vez. Continuar?')) return; entradaNota(n); });
+    if ($b('nfUma')) $b('nfUma').addEventListener('click', () => {
+      const f = fornDaNota(n); $('dlg').close(); showTab('fin');
+      openConta(null, {tipo:'nfe', chave:n.chave, cnpj:n.emit_cnpj, numero:n.numero, serie:n.serie, mes:mesNota(n)});
+      setTimeout(() => { setVal('kV', moneyTxt(n.valor)); const kF = document.getElementById('kF'); if (kF) { kF.value = f.nome; fornHint(); } }, 60);
+    });
+    const acao = async (btn, corpoApi, msgOk) => {
+      btn.disabled = true; const o = btn.innerHTML; btn.textContent = 'Falando com a SEFAZ…';
+      let r; try { r = await nfeApi(corpoApi); } catch (x) { r = {ok:false, erro: x.negado ? 'negado' : 'rede'}; }
+      await carregarNotas(); badgeNotas(); renderForn();
+      const nn = (NF.lista || []).find(x => x.chave === n.chave) || n;
+      if (r && r.error) r = {ok:false, erro: /administrador/.test(r.error) ? 'Só o e-mail do dono da loja pode dar ciência.' : r.error};
+      abrirNota(nn);
+      const out = document.getElementById('dlgBody');
+      const ci = r && r.ciencia;
+      const ruim = !r || r.ok === false || (ci && ci.erros && ci.erros.length);
+      out.insertAdjacentHTML('beforeend', '<p class="' + (ruim ? 'bolerr' : 'hint') + '">' + ic(ruim ? 'alert' : 'check') + ' ' + esc(ruim ? (r && (r.erro || (ci && ci.erros.join('; ')) || r.xMotivo)) || 'Não deu certo agora.' : msgOk(r)) + '</p>');
+      paintIcons(out); sound(ruim ? 'error' : 'ok'); void o;
+    };
+    if ($b('nfCiencia')) $b('nfCiencia').addEventListener('click', e => acao(e.target.closest('button'), {action:'ciencia', chaves:[n.chave]}, () => 'Ciência registrada na SEFAZ. Em alguns minutos o XML completo fica disponível: use "Buscar o XML agora".'));
+    if ($b('nfBaixar')) $b('nfBaixar').addEventListener('click', e => acao(e.target.closest('button'), {action:'baixar', chave:n.chave}, r => r.completa ? 'Nota completa baixada.' : 'A SEFAZ ainda não liberou (' + (r.xMotivo || r.cStat) + '). Tente daqui a alguns minutos.'));
+  }
+  /* ciência automática: o dono liga ou desliga na tela do certificado */
+  function cienciaAutoHTML() {
+    const e = NF.estado; if (!e) return '';
+    return '<label class="chk" style="margin-top:.8rem"><input type="checkbox" id="ctAuto"' + (e.ciencia_auto ? ' checked' : '') + '><span>Dar <b>ciência da operação</b> sozinho nas notas novas (é o que libera os itens e as parcelas; não confirma nem recusa a compra)</span></label>';
+  }
+  setTimeout(async () => { if (!temNuvem()) return; await carregarNotas(); badgeNotas(); sincronizarNotas(false); }, 6000);
+
   /* ================= tela Fornecedores ================= */
-  const fF = {q:''};
+  const fF = {q:'', vista:'forn'};
   function renderForn() {
     const q = norm(fF.q);
     const l = forns().filter(f => !q || norm(f.nome + ' ' + f.cnpj + ' ' + f.fone + ' ' + (f.contato || '') + ' ' + (f.obs || '') + ' ' + (f.razao || '')).includes(q)).sort((a, b) => a.nome.localeCompare(b.nome));
@@ -704,18 +971,25 @@
         (w ? '<a class="mini" href="' + w + '" target="_blank" rel="noopener" style="text-decoration:none">' + ic('zap') + ' WhatsApp</a>' : '') +
         '<button type="button" class="mini" data-fedit="' + f.id + '" aria-label="Editar">' + ic('edit') + '</button></div></div>';
     };
+    const npend = (NF.lista || []).filter(pendente).length;
+    const abas = '<div class="nfabas"><button type="button" data-fv="forn"' + (fF.vista === 'forn' ? ' class="on"' : '') + '>' + ic('truck') + ' Fornecedores (' + forns().length + ')</button><button type="button" data-fv="notas"' + (fF.vista === 'notas' ? ' class="on"' : '') + '>' + ic('receipt') + ' Notas recebidas' + (npend ? ' <b class="nfn">' + npend + '</b>' : '') + '</button></div>';
     tabForn.innerHTML = '<div class="top" style="margin-bottom:.8rem"><h1 class="admh" style="margin:0">' + ic('truck') + ' Fornecedores</h1><span class="bolbtns"><button type="button" class="primary" id="fnNota">' + ic('receipt') + ' Ler nota fiscal</button><button type="button" class="mini" id="fnCert">' + ic('lock') + ' Certificado digital</button><button type="button" class="accent" id="fnNovo">' + ic('plus') + ' Novo fornecedor</button></span></div>' +
-      '<div class="card"><div class="vfil"><div class="scan">' + ic('search') + '<input id="fnQ" placeholder="Buscar por nome, CNPJ ou telefone" value="' + esc(fF.q) + '" autocomplete="off"></div></div>' +
-      (l.length ? '<div class="fornlist">' + l.map(card).join('') + '</div>' : '<p class="empty">' + ic('truck') + '<b>' + (forns().length ? 'Nenhum fornecedor com essa busca.' : 'Nenhum fornecedor cadastrado ainda.') + '</b><br>' + (forns().length ? '' : 'Cadastre em <b>Novo fornecedor</b>, lendo uma <b>nota fiscal</b> ou direto ao lançar um boleto.') + '</p>') + '</div>';
+      abas + '<div class="card"><div class="vfil"><div class="scan">' + ic('search') + '<input id="fnQ" placeholder="' + (fF.vista === 'notas' ? 'Buscar nota por fornecedor, CNPJ ou número' : 'Buscar por nome, CNPJ ou telefone') + '" value="' + esc(fF.q) + '" autocomplete="off"></div></div>' +
+      (fF.vista === 'notas' ? notasHTML() : l.length ? '<div class="fornlist">' + l.map(card).join('') + '</div>' : '<p class="empty">' + ic('truck') + '<b>' + (forns().length ? 'Nenhum fornecedor com essa busca.' : 'Nenhum fornecedor cadastrado ainda.') + '</b><br>' + (forns().length ? '' : 'Cadastre em <b>Novo fornecedor</b>, lendo uma <b>nota fiscal</b> ou direto ao lançar um boleto.') + '</p>') + '</div>';
     paintIcons(tabForn);
     const qi = document.getElementById('fnQ');
     qi.addEventListener('input', () => { fF.q = qi.value; const p = qi.selectionStart; renderForn(); const n = document.getElementById('fnQ'); n.focus(); n.setSelectionRange(p, p); });
   }
   tabForn.addEventListener('click', e => {
-    const t = e.target.closest('button'); if (!t) return; const d = t.dataset;
+    const row = e.target.closest('tr[data-nf]');
+    const t = e.target.closest('button') || row; if (!t) return; const d = t.dataset;
     if (t.id === 'fnNovo') return editForn(null);
     if (t.id === 'fnNota') return lerNotaDlg();
     if (t.id === 'fnCert') return certDlg();
+    if (d.fv) { fF.vista = d.fv; renderForn(); if (d.fv === 'notas') { if (!NF.lista) carregarNotas().then(() => { renderForn(); sincronizarNotas(false); }); else sincronizarNotas(false); } return; }
+    if (d.nff) { NF.filtro = d.nff; return renderForn(); }
+    if (t.id === 'nfBusca') return sincronizarNotas(true);
+    if (d.nf) { const n = (NF.lista || []).find(x => x.chave === d.nf); if (n) abrirNota(n); return; }
     if (d.fedit) return editForn(fornById(d.fedit));
     if (d.fcontas) { const f = fornById(d.fcontas); fFin.q = f ? f.nome : ''; fFin.st = 'apagar'; return showTab('fin'); }
     if (d.fbol) { const f = fornById(d.fbol); showTab('fin'); novaPorBoleto(); setTimeout(() => { const k = document.getElementById('kF'); if (k && f) { k.value = f.nome; fornHint(); } }, 40); }
