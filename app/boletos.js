@@ -291,6 +291,8 @@
 .bolres small{display:block;color:var(--muted);font-size:.74rem;font-weight:650}.bolres b{font-size:1.02rem}
 .bolres .full{grid-column:1/-1;font-size:.82rem;color:var(--green);font-weight:650}
 .bolerr{margin-top:.5rem;color:var(--red);font-weight:650}.bolerr .limpo{color:var(--muted);font-weight:600}.bolok{color:var(--green)}
+.boldup{margin-top:.55rem;border:1.5px solid #f0b9c0;background:#fdecee;color:#7a1522;border-radius:.65rem;padding:.6rem .75rem;display:flex;flex-direction:column;gap:.25rem;align-items:flex-start}
+.boldup>b{color:var(--red);display:flex;align-items:center;gap:.35rem;font-size:1.02rem}
 .bolsug{margin-top:.45rem;font-size:.88rem}
 .bolcam{border:0;border-radius:1rem;padding:.8rem;width:min(760px,96vw);background:#0f1430;color:#fff}
 .bolcam::backdrop{background:rgba(10,14,40,.7)}
@@ -504,9 +506,14 @@
     out.innerHTML = '<div class="bolres"><div><small>Valor</small><b>' + (b.valor ? brl(b.valor) : '—') + '</b></div><div><small>Vencimento</small><b>' + (b.venc ? dBr(b.venc) : '—') + '</b></div><div><small>' + (b.tipo === 'conv' ? 'Tipo' : 'Banco') + '</small><b>' + esc(b.nomeBanco) + '</b></div>' +
       '<div class="full">Código conferido ' + ic('check') + '</div></div>' +
       (b.aviso ? '<p class="hint" style="margin:.4rem 0 0">' + esc(b.aviso) + '</p>' : '') +
-      (dup ? '<p class="bolerr">' + ic('alert') + ' Esse boleto já foi lançado: ' + esc(dup.desc) + ', vence ' + dBr(dup.venc) + (dup.pago ? ' (já pago)' : '') + '.</p>' : '') +
-      (sug ? '<p class="bolsug bolok">' + ic('check') + ' Parece ser de <b>' + esc(sug.nome) + '</b> (igual a boletos anteriores).</p>' : '');
+      (dup ? (() => { const df = dup.fornId && fornById(dup.fornId), st = stConta(dup);
+        return '<div class="boldup"><b>' + ic('alert') + ' Esse boleto já foi cadastrado</b>' +
+          '<span>' + esc(dup.desc) + (df || dup.forn ? ' · ' + esc(df ? df.nome : dup.forn) : '') + '</span>' +
+          '<span>' + brl(dup.valor) + ' · vence ' + dBr(dup.venc) + ' · <span class="badge ' + st[1] + '">' + st[0] + '</span></span>' +
+          '<button type="button" class="mini" id="bolDupAbre">' + ic('edit') + ' Abrir essa conta</button></div>'; })() : '') +
+      (sug && !dup ? '<p class="bolsug bolok">' + ic('check') + ' Parece ser de <b>' + esc(sug.nome) + '</b> (igual a boletos anteriores).</p>' : '');
     paintIcons(out);
+    if (dup) { const ab = document.getElementById('bolDupAbre'); if (ab) ab.addEventListener('click', () => { $('dlg').close(); openConta(dup); }); sound('error'); return 'dup'; }
     if (origem === 'editar') return;
     if (b.valor) setVal('kV', moneyTxt(b.valor));
     if (b.venc) setVal('kVe', b.venc);
@@ -550,6 +557,7 @@
     dlgOnOk = function () {
       const antes = new Set(contas.map(x => x.id));
       if (inp.value.trim() && !lido) return dlgErr('O código do boleto não confere. Corrija ou apague o código.');
+      if (lido && contas.some(x => x.bol && x.bol.barras === lido.barras && x !== c)) return dlgErr('Esse boleto já foi cadastrado. Abra a conta que já existe ou apague o código.');
       const nome = kF ? kF.value.trim() : '';
       const novoF = document.getElementById('bolNovoF'), criarF = nome && !fornByNome(nome) && novoF && novoF.checked;
       const res = okOrig();
