@@ -611,6 +611,79 @@
     inp.focus();
   }
 
+  /* ================= certificado digital A1 (para baixar as notas na SEFAZ) =================
+     O arquivo e a senha vão direto para o servidor da loja (função "nfe" do Supabase), que confere e
+     guarda cifrado. Nada fica no navegador: o campo da senha é limpo assim que o envio termina. */
+  const NFE_URL = 'https://enjzzwhjvgxiihmteuyu.supabase.co/functions/v1/nfe';
+  const NFE_KEY = 'sb_publishable_nfrKVSYJD-rK8gltOxMVDA_wS-Nh5-Y';
+  async function nfeApi(body) {
+    if (typeof window.mauroNuvemToken !== 'function') throw Object.assign(Error('login'), {login:true});
+    const t = await window.mauroNuvemToken();
+    const r = await fetch(NFE_URL, {method:'POST', headers:{apikey:NFE_KEY, Authorization:'Bearer ' + t, 'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    if (r.status === 401) throw Object.assign(Error('negado'), {negado:true});
+    if (!r.ok) throw Error('rede');
+    return r.json();
+  }
+  const NFE_ERROS = {
+    senha_errada:'A senha não confere com esse certificado. Confira e tente de novo.',
+    arquivo_invalido:'Esse arquivo não parece um certificado A1 (.pfx ou .p12).',
+    outro_titular:'Esse certificado não é o e-CNPJ da loja (CNPJ 46.731.696/0001-27), por isso não serve para baixar as notas. Ele não foi guardado.',
+    vencido:'Esse certificado está vencido. Ele não foi guardado.',
+    pfx_incompleto:'O arquivo não tem a chave do certificado. Exporte de novo marcando "exportar a chave privada".',
+    dados:'Escolha o arquivo e digite a senha.', banco:'O servidor não conseguiu guardar agora. Tente de novo em instantes.',
+  };
+  function certHTML(c) {
+    if (!c) return '<div class="notabox"><span class="nfi">' + ic('lock') + '</span><div><b>Nenhum certificado guardado</b><small>Envie o arquivo do certificado A1 e a senha abaixo.</small></div></div>';
+    const ok = c.cnpj_bate && !c.vencido;
+    return '<div class="notabox"' + (ok ? '' : ' style="border-color:var(--red)"') + '><span class="nfi">' + ic(ok ? 'check' : 'alert') + '</span><div><b>' + esc(c.tipo) + ' · ' + esc(c.titular) + '</b>' +
+      '<small>' + (c.cnpj ? 'CNPJ ' + esc(cnpjFmt(c.cnpj)) + (c.cnpj_bate ? ' (da loja)' : ' (não é o da loja)') : 'Sem CNPJ: é certificado de pessoa física') + '</small>' +
+      '<small>Válido até ' + dBr(c.valido_ate) + (c.vencido ? ' · <b style="color:var(--red)">vencido</b>' : ' · faltam ' + c.dias_restantes + ' dias') + '</small></div></div>';
+  }
+  function sefazHTML(z) {
+    if (!z) return '';
+    if (z.erro) return '<p class="bolerr">' + ic('alert') + ' Não consegui falar com a SEFAZ: ' + esc(z.erro) + '</p>';
+    const bom = z.cStat === '137' || z.cStat === '138';
+    return '<p class="' + (bom ? 'hint' : 'bolerr') + '" style="margin:.6rem 0 0">' + ic(bom ? 'check' : 'alert') + ' SEFAZ respondeu: ' + esc(z.xMotivo || ('código ' + z.cStat)) +
+      (z.cStat === '138' ? ' · ' + z.documentos + ' documento' + (z.documentos === 1 ? '' : 's') + ' encontrado' + (z.documentos === 1 ? '' : 's') : '') + '</p>';
+  }
+  function certDlg() {
+    openDlg('Certificado digital', '<p class="hint" style="margin-top:0">Com o certificado <b>A1 (e-CNPJ)</b> da loja, o sistema busca sozinho na SEFAZ as notas que os fornecedores emitiram para a loja. O arquivo e a senha vão direto para o servidor da loja e ficam guardados cifrados. Nada fica salvo neste aparelho.</p>' +
+      '<div id="ctAtual"><p class="hint">Conferindo o certificado guardado…</p></div>' +
+      '<label style="margin-top:.9rem">Arquivo do certificado (.pfx ou .p12)<input type="file" id="ctArq" accept=".pfx,.p12,application/x-pkcs12"></label>' +
+      '<label>Senha do certificado<input type="password" id="ctSenha" autocomplete="new-password" spellcheck="false" placeholder="A senha que você usa para instalar o certificado"></label>' +
+      '<p style="margin-top:.7rem;display:flex;gap:.5rem;flex-wrap:wrap"><button type="button" class="primary" id="ctEnviar">' + ic('lock') + ' Enviar e conferir</button><button type="button" class="mini" id="ctApagar" hidden>' + ic('trash') + ' Remover certificado</button></p>' +
+      '<div id="ctOut"></div>', null, null);
+    const atual = document.getElementById('ctAtual'), out = document.getElementById('ctOut'), arq = document.getElementById('ctArq'), sen = document.getElementById('ctSenha'), btn = document.getElementById('ctEnviar'), del = document.getElementById('ctApagar');
+    const falha = e => '<p class="bolerr">' + ic('alert') + ' ' + (e.login ? 'Entre na <b>Nuvem</b> (botão no alto do app) com o e-mail do dono da loja.' : e.negado ? 'Só o e-mail do dono da loja pode cuidar do certificado.' : 'Sem conexão com o servidor. Tente de novo.') + '</p>';
+    const pinta = el => { paintIcons(el); };
+    nfeApi({action:'status'}).then(j => { atual.innerHTML = certHTML(j.certificado); del.hidden = !j.certificado; pinta(atual); })
+      .catch(e => { atual.innerHTML = falha(e); pinta(atual); });
+    btn.addEventListener('click', async () => {
+      const f = arq.files && arq.files[0];
+      if (!f || !sen.value) { out.innerHTML = '<p class="bolerr">' + ic('alert') + ' ' + NFE_ERROS.dados + '</p>'; pinta(out); return; }
+      if (f.size > 30000) { out.innerHTML = '<p class="bolerr">' + ic('alert') + ' ' + NFE_ERROS.arquivo_invalido + '</p>'; pinta(out); return; }
+      btn.disabled = true; out.innerHTML = '<p class="hint">Enviando e conferindo com a SEFAZ… pode levar alguns segundos.</p>';
+      try {
+        const b = new Uint8Array(await f.arrayBuffer()); let bin = ''; for (let i = 0; i < b.length; i++) bin += String.fromCharCode(b[i]);
+        const j = await nfeApi({action:'salvar', pfx:btoa(bin), senha:sen.value});
+        if (j.ok) {
+          atual.innerHTML = certHTML(j.certificado); del.hidden = false; arq.value = '';
+          out.innerHTML = '<p class="hint" style="margin:.6rem 0 0">' + ic('check') + ' Certificado guardado no servidor da loja.</p>' + sefazHTML(j.sefaz);
+          sound('ok');
+        } else {
+          out.innerHTML = (j.certificado ? certHTML(j.certificado) : '') + '<p class="bolerr">' + ic('alert') + ' ' + (NFE_ERROS[j.erro] || 'Não deu certo: ' + esc(j.erro || '')) + '</p>';
+          sound('error');
+        }
+      } catch (e) { out.innerHTML = falha(e); }
+      sen.value = ''; btn.disabled = false; pinta(out); pinta(atual);
+    });
+    del.addEventListener('click', async () => {
+      if (!confirm('Remover o certificado do servidor? A busca automática de notas para até você enviar de novo.')) return;
+      try { const j = await nfeApi({action:'apagar'}); if (j.ok) { atual.innerHTML = certHTML(null); del.hidden = true; out.innerHTML = ''; pinta(atual); } }
+      catch (e) { out.innerHTML = falha(e); pinta(out); }
+    });
+  }
+
   /* ================= tela Fornecedores ================= */
   const fF = {q:''};
   function renderForn() {
@@ -631,7 +704,7 @@
         (w ? '<a class="mini" href="' + w + '" target="_blank" rel="noopener" style="text-decoration:none">' + ic('zap') + ' WhatsApp</a>' : '') +
         '<button type="button" class="mini" data-fedit="' + f.id + '" aria-label="Editar">' + ic('edit') + '</button></div></div>';
     };
-    tabForn.innerHTML = '<div class="top" style="margin-bottom:.8rem"><h1 class="admh" style="margin:0">' + ic('truck') + ' Fornecedores</h1><span class="bolbtns"><button type="button" class="primary" id="fnNota">' + ic('receipt') + ' Ler nota fiscal</button><button type="button" class="accent" id="fnNovo">' + ic('plus') + ' Novo fornecedor</button></span></div>' +
+    tabForn.innerHTML = '<div class="top" style="margin-bottom:.8rem"><h1 class="admh" style="margin:0">' + ic('truck') + ' Fornecedores</h1><span class="bolbtns"><button type="button" class="primary" id="fnNota">' + ic('receipt') + ' Ler nota fiscal</button><button type="button" class="mini" id="fnCert">' + ic('lock') + ' Certificado digital</button><button type="button" class="accent" id="fnNovo">' + ic('plus') + ' Novo fornecedor</button></span></div>' +
       '<div class="card"><div class="vfil"><div class="scan">' + ic('search') + '<input id="fnQ" placeholder="Buscar por nome, CNPJ ou telefone" value="' + esc(fF.q) + '" autocomplete="off"></div></div>' +
       (l.length ? '<div class="fornlist">' + l.map(card).join('') + '</div>' : '<p class="empty">' + ic('truck') + '<b>' + (forns().length ? 'Nenhum fornecedor com essa busca.' : 'Nenhum fornecedor cadastrado ainda.') + '</b><br>' + (forns().length ? '' : 'Cadastre em <b>Novo fornecedor</b>, lendo uma <b>nota fiscal</b> ou direto ao lançar um boleto.') + '</p>') + '</div>';
     paintIcons(tabForn);
@@ -642,6 +715,7 @@
     const t = e.target.closest('button'); if (!t) return; const d = t.dataset;
     if (t.id === 'fnNovo') return editForn(null);
     if (t.id === 'fnNota') return lerNotaDlg();
+    if (t.id === 'fnCert') return certDlg();
     if (d.fedit) return editForn(fornById(d.fedit));
     if (d.fcontas) { const f = fornById(d.fcontas); fFin.q = f ? f.nome : ''; fFin.st = 'apagar'; return showTab('fin'); }
     if (d.fbol) { const f = fornById(d.fbol); showTab('fin'); novaPorBoleto(); setTimeout(() => { const k = document.getElementById('kF'); if (k && f) { k.value = f.nome; fornHint(); } }, 40); }

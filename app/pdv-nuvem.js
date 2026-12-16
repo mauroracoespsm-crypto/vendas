@@ -360,6 +360,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) agenda(200); });
   addEventListener('storage', e => { if (e.key === SESS) agenda(200); });
   window.mauroNuvemAgora = () => agenda(50);
+  window.mauroNuvemToken = token; // usado pela tela Certificado digital (boletos.js)
   window.mauroNuvemSair = async () => { localStorage.removeItem(SESS); resetShadow(); await flushShadow().catch(() => {}); status('off', 'Desconectado.'); };
   window.mauroNuvemDebug = {merge3, canon, diffKind, get shadow() { return shadow; }, get meta() { return meta; }};
 

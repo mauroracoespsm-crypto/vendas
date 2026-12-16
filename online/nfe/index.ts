@@ -1,32 +1,34 @@
 // Função "nfe": usa o certificado digital A1 da loja, que fica SÓ no servidor, para falar com a SEFAZ.
-// Passo 1 (agora): action 'cert' abre o certificado, diz de quem ele é e testa uma consulta na
-// Distribuição de DF-e (Ambiente Nacional). Não devolve a chave nem o conteúdo das notas.
-// O certificado (.pfx) vem de cert.ts, que NÃO vai para o repositório (está no .gitignore);
-// a senha vem do segredo CERT_SENHA, que o dono digita direto no painel do Supabase.
+// O dono envia o .pfx e a senha pela tela "Certificado digital" do app (só admin). A função confere
+// o certificado e guarda os dois no Vault do Supabase (cifrados; migration 011). Nunca devolve a chave,
+// a senha nem o arquivo; o navegador não guarda nada.
+// Ações: 'status' (de quem é o certificado guardado), 'salvar' (envia novo), 'apagar', 'testar' (consulta SEFAZ).
 import forge from 'npm:node-forge@1.3.1';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { ICP } from './icp.ts';
-import { PFX_B64 } from './cert.ts';
 
 const CNPJ_LOJA = '46731696000127';
 const UF_AUTOR = '25'; // Paraíba
-// sha256 de um código de uso único para o teste feito pelo próprio servidor (sem navegador).
-const TESTE_HASH = Deno.env.get('NFE_TESTE_HASH') || '__TESTE_HASH__';
 const DIST_URL = Deno.env.get('NFE_DIST_URL') || 'https://www1.nfe.fazenda.gov.br/NFeDistribuicaoDFe/NFeDistribuicaoDFe.asmx';
 const CA_EXTRA = Deno.env.get('NFE_CA_EXTRA'); // só para teste local
 
-const cors = {
-  'Access-Control-Allow-Origin': 'https://mauroracoespsm-crypto.github.io',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+// só o app da loja (GitHub Pages) e testes locais podem chamar pelo navegador
+const ORIGENS = ['https://mauroracoespsm-crypto.github.io'];
+let cors: Record<string, string> = {};
+const fazCors = (req: Request) => {
+  const o = req.headers.get('origin') || '';
+  cors = {
+    'Access-Control-Allow-Origin': ORIGENS.includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o) ? o : ORIGENS[0],
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Vary': 'Origin',
+  };
 };
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
-const sha256 = async (s: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
+const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 
 async function autorizado(req: Request): Promise<boolean> {
-  const t = req.headers.get('x-teste');
-  if (t && TESTE_HASH.length === 64 && await sha256(t) === TESTE_HASH) return true;
   const auth = req.headers.get('authorization') || '';
   if (!auth.startsWith('Bearer ')) return false;
   const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
@@ -54,13 +56,11 @@ function otherNames(cert: any): Record<string, string> {
   return out;
 }
 
-function abrirCertificado(): Cert {
-  const senha = Deno.env.get('CERT_SENHA');
-  if (!senha) throw new Error('sem_senha');
-  if (!PFX_B64) throw new Error('sem_certificado');
-  const der = forge.util.decode64(PFX_B64);
+function abrirCertificado(pfxB64: string, senha: string): Cert {
+  let asn;
+  try { asn = forge.asn1.fromDer(forge.util.decode64(pfxB64)); } catch { throw new Error('arquivo_invalido'); }
   let p12;
-  try { p12 = forge.pkcs12.pkcs12FromAsn1(forge.asn1.fromDer(der), senha); }
+  try { p12 = forge.pkcs12.pkcs12FromAsn1(asn, senha); }
   catch { throw new Error('senha_errada'); }
   const keyBag = (p12.getBags({ bagType: forge.pki.oids.pkcs8ShroudedKeyBag })[forge.pki.oids.pkcs8ShroudedKeyBag] || [])[0]
     || (p12.getBags({ bagType: forge.pki.oids.keyBag })[forge.pki.oids.keyBag] || [])[0];
@@ -125,20 +125,50 @@ async function consultaDist(c: Cert, cnpj: string, ultNSU = '0') {
   } finally { clearTimeout(t); try { client.close(); } catch { /**/ } }
 }
 
+async function guardado(): Promise<Cert | null> {
+  const { data, error } = await admin.rpc('nfe_cert_ler');
+  if (error) throw new Error('banco');
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row?.pfx || !row?.senha) return null;
+  return abrirCertificado(row.pfx, row.senha);
+}
+
 Deno.serve(async (req) => {
+  fazCors(req);
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'método' }, 405);
+  if (Number(req.headers.get('content-length') || 0) > 64 * 1024) return json({ error: 'grande' }, 413);
   if (!await autorizado(req)) return json({ error: 'acesso negado' }, 401);
   let body: any = {};
-  try { body = await req.json(); } catch { /**/ }
-  if (body.action === 'cert') {
-    let c: Cert;
-    try { c = abrirCertificado(); }
-    catch (e) { return json({ ok: false, erro: String((e as Error).message) }); }
-    const out: any = { ok: true, certificado: c.info };
-    // só testa a SEFAZ se o certificado for da loja (outro CNPJ seria recusado de qualquer jeito)
-    if (c.info.cnpj_bate && !c.info.vencido && body.sefaz !== false) out.sefaz = await consultaDist(c, CNPJ_LOJA);
-    return json(out);
+  try { body = JSON.parse((await req.text()).slice(0, 64 * 1024)); } catch { /**/ }
+  try {
+    if (body.action === 'status') {
+      const c = await guardado();
+      return json({ ok: true, certificado: c ? c.info : null });
+    }
+    if (body.action === 'salvar') {
+      const pfx = String(body.pfx || '').replace(/\s/g, ''), senha = String(body.senha || '');
+      if (!pfx || pfx.length > 40000 || !senha || senha.length > 200) return json({ ok: false, erro: 'dados' });
+      let c: Cert;
+      try { c = abrirCertificado(pfx, senha); }
+      catch (e) { return json({ ok: false, erro: String((e as Error).message) }); }
+      // só guarda se servir para baixar as notas da loja: e-CNPJ do CNPJ da loja e dentro da validade
+      if (!c.info.cnpj_bate || c.info.vencido) return json({ ok: false, erro: c.info.vencido ? 'vencido' : 'outro_titular', certificado: c.info });
+      const { error } = await admin.rpc('nfe_cert_salvar', { p_pfx: pfx, p_senha: senha });
+      if (error) return json({ ok: false, erro: 'banco' });
+      return json({ ok: true, salvo: true, certificado: c.info, sefaz: await consultaDist(c, CNPJ_LOJA) });
+    }
+    if (body.action === 'testar') {
+      const c = await guardado();
+      if (!c) return json({ ok: false, erro: 'sem_certificado' });
+      return json({ ok: true, certificado: c.info, sefaz: await consultaDist(c, CNPJ_LOJA) });
+    }
+    if (body.action === 'apagar') {
+      const { error } = await admin.rpc('nfe_cert_apagar');
+      return json({ ok: !error });
+    }
+  } catch (e) {
+    return json({ ok: false, erro: String((e as Error)?.message || e).slice(0, 100) });
   }
   return json({ error: 'ação desconhecida' }, 400);
 });
