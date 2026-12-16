@@ -748,11 +748,12 @@
       NF.lista = l; NF.estado = e[0] || null; NF.erro = '';
     } catch (e) { NF.erro = e.login ? 'login' : 'rede'; }
   }
+  const ENTRADA_ON = false; // dono pediu (16/12): por enquanto só as parcelas; a entrada no estoque fica guardada para depois
   const PRAZO = 10 * 864e5;
   const contasDaNota = ch => contas.filter(c => c.nota && c.nota.chave === ch);
   const lancada = n => !!n.lancada_em || contasDaNota(n.chave).length > 0;
   const noPrazo = n => n.emissao && Date.now() - new Date(n.emissao).getTime() < PRAZO;
-  const pendente = n => n.situacao === 'autorizada' && (n.completa ? !(lancada(n) && n.entrada_em) : noPrazo(n));
+  const pendente = n => n.situacao === 'autorizada' && (n.completa ? !(lancada(n) && (n.entrada_em || !ENTRADA_ON)) : noPrazo(n));
   const dtBr = iso => iso ? new Date(iso).toLocaleDateString('pt-BR') : '';
   const hrBr = iso => iso ? new Date(iso).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : '';
   const nomeEmit = n => { const f = fornByCnpj(n.emit_cnpj); return f ? f.nome : bonito((n.dados && n.dados.emit && n.dados.emit.fant) || n.emit_nome || 'Sem nome'); };
@@ -760,7 +761,7 @@
   function stNota(n) {
     if (n.situacao !== 'autorizada') return ['Cancelada', 'r'];
     if (!n.completa) return n.ciencia_em ? ['Aguardando XML', 'b'] : noPrazo(n) ? ['Só o resumo', 'b'] : ['Só o resumo', 'k'];
-    const l = lancada(n), e = !!n.entrada_em;
+    const l = lancada(n), e = !!n.entrada_em || !ENTRADA_ON;
     return l && e ? ['Tudo feito', 'g'] : l ? ['Falta estoque', ''] : e ? ['Falta lançar contas', ''] : ['Nova', 'r'];
   }
   /* busca na SEFAZ (o servidor respeita a espera de 1 hora; aqui só pedimos se já passou) */
@@ -899,7 +900,7 @@
           '<p><button type="button" class="mini primary" id="nfCiencia">' + ic('check') + ' Dar ciência e baixar a nota</button></p>'
         : '<p class="hint">Só o <b>resumo</b> desta nota chegou e o prazo de ciência (10 dias) já passou, então a SEFAZ não libera mais os itens por aqui. Você ainda pode lançar a conta a pagar com o valor total.</p><p><button type="button" class="mini" id="nfUma">' + ic('file') + ' Lançar como uma conta</button></p>';
     } else {
-      corpo += '<h3 class="nfh">' + ic('box') + ' Itens (' + itens.length + ')' + (n.entrada_em ? ' <span class="badge g">entrada feita ' + dtBr(n.entrada_em) + '</span>' : '') + '</h3>' +
+      corpo += '<h3 class="nfh">' + ic('box') + ' Itens (' + itens.length + ')' + (ENTRADA_ON && n.entrada_em ? ' <span class="badge g">entrada feita ' + dtBr(n.entrada_em) + '</span>' : '') + '</h3>' +
         '<div class="nftab"><table class="tbl"><tr><th>Produto</th><th class="n">Qtd</th><th class="n">Custo un.</th><th class="n">Total</th></tr>' +
         itens.map(it => '<tr><td>' + esc(it.nome) + '<br><small class="muted">cód. ' + esc(it.cod) + (it.ean ? ' · ' + esc(it.ean) : '') + '</small></td><td class="n">' + nTxt(it.qtd, 3) + ' ' + esc(it.un) + '</td><td class="n">' + brl(it.custo) + '</td><td class="n">' + brl(it.vtot - it.desc) + '</td></tr>').join('') + '</table></div>' +
         '<h3 class="nfh">' + ic('file') + ' Pagamento' + (cs.length ? ' <span class="badge g">' + cs.length + ' conta' + (cs.length > 1 ? 's' : '') + ' lançada' + (cs.length > 1 ? 's' : '') + '</span>' : '') + '</h3>' +
@@ -908,7 +909,7 @@
         (d.obs ? '<p class="hint"><b>Observação da nota:</b> ' + esc(d.obs) + '</p>' : '') +
         '<p class="nfacts"><button type="button" class="primary" id="nfLanca"' + (cs.length ? ' disabled' : '') + '>' + ic('file') + (cs.length ? ' Contas já lançadas' : ' Lançar ' + (dups.length || 1) + (dups.length > 1 ? ' parcelas' : ' conta') + ' em Contas a pagar') + '</button>' +
         (cs.length ? '<button type="button" class="mini" id="nfVer">' + ic('file') + ' Ver nas Contas a pagar</button>' : '') +
-        '<button type="button" class="accent" id="nfEnt">' + ic('box') + (n.entrada_em ? ' Dar entrada de novo' : ' Dar entrada no estoque') + '</button></p>';
+        (ENTRADA_ON ? '<button type="button" class="accent" id="nfEnt">' + ic('box') + (n.entrada_em ? ' Dar entrada de novo' : ' Dar entrada no estoque') + '</button>' : '') + '</p>';
     }
     openDlg('Nota fiscal recebida', corpo, null, null, true);
     const body = document.getElementById('dlgBody'); paintIcons(body);
