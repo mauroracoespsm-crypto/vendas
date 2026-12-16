@@ -26,9 +26,12 @@
     f:   {key:'contas',   get:() => contas,   set:v => { contas = v; }},
     pl:  {key:'planos',   get:() => planos,   set:v => { planos = v; }},
     cat: {key:'cats',     get:() => cats,     set:v => { cats = v; }},
+    fo:  {key:'fornecedores', get:() => forn().list, set:v => { forn().list = v; }},
     cfg: {key:'cfg', one:true, get:() => cfgShared(), apply:d => applyCfg(d)},
     cont:{key:'contagem', one:true, get:() => cont || null, apply:d => { cont = d; }, cnt:['n']}
   };
+  /* fornecedores: a lista mora em window.MauroForn (boletos.js); quem chegar primeiro cria */
+  function forn() { if (!window.MauroForn) window.MauroForn = {list: store.get('fornecedores', [])}; if (!Array.isArray(window.MauroForn.list)) window.MauroForn.list = []; return window.MauroForn; }
   const KEY2KIND = {}; for (const [k, v] of Object.entries(K)) KEY2KIND[v.key] = k;
 
   function cfgShared() { const o = {}; for (const [k, v] of Object.entries(cfg)) if (!DEV_KEYS.includes(k) && v !== undefined) o[k] = v; return o; }
