@@ -3,14 +3,12 @@
 // o certificado e guarda os dois no Vault do Supabase (cifrados; migration 011). Nunca devolve a chave,
 // a senha nem o arquivo; o navegador não guarda nada.
 // Ações: 'status' (de quem é o certificado guardado), 'salvar' (envia novo), 'apagar', 'testar' (consulta SEFAZ).
+// A conversa com a SEFAZ é feita pelo banco (migration 013, função nfe_dist).
 import forge from 'npm:node-forge@1.3.1';
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { ICP } from './icp.ts';
 
 const CNPJ_LOJA = '46731696000127';
 const UF_AUTOR = '25'; // Paraíba
-const DIST_URL = Deno.env.get('NFE_DIST_URL') || 'https://www1.nfe.fazenda.gov.br/NFeDistribuicaoDFe/NFeDistribuicaoDFe.asmx';
-const CA_EXTRA = Deno.env.get('NFE_CA_EXTRA'); // só para teste local
 
 // só o app da loja (GitHub Pages) e testes locais podem chamar pelo navegador
 const ORIGENS = ['https://mauroracoespsm-crypto.github.io'];
@@ -100,29 +98,18 @@ function abrirCertificado(pfxB64: string, senha: string): Cert {
 
 const tag = (xml: string, t: string) => (xml.match(new RegExp(`<(?:\\w+:)?${t}[^>]*>([^<]*)</(?:\\w+:)?${t}>`)) || [])[1] ?? null;
 
-// Uma consulta à Distribuição de DF-e (só leitura). Devolve o resumo; as notas em si ficam para o passo 2.
-async function consultaDist(c: Cert, cnpj: string, ultNSU = '0') {
+// Uma consulta à Distribuição de DF-e (só leitura). Quem fala com a SEFAZ é o BANCO (função nfe_dist, extensão http):
+// o Ambiente Nacional pede o certificado por renegociação TLS, e o fetch da Edge Function (rustls) não sabe fazer isso.
+async function consultaDist(cnpj: string, ultNSU = '0') {
   const corpo = `<distDFeInt xmlns="http://www.portalfiscal.inf.br/nfe" versao="1.01"><tpAmb>1</tpAmb><cUFAutor>${UF_AUTOR}</cUFAutor><CNPJ>${cnpj}</CNPJ><distNSU><ultNSU>${ultNSU.padStart(15, '0')}</ultNSU></distNSU></distDFeInt>`;
-  const env = `<?xml version="1.0" encoding="utf-8"?><soap12:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:soap12="http://www.w3.org/2003/05/soap-envelope"><soap12:Body><nfeDistDFeInteresse xmlns="http://www.portalfiscal.inf.br/nfe/wsdl/NFeDistribuicaoDFe"><nfeDadosMsg>${corpo}</nfeDadosMsg></nfeDistDFeInteresse></soap12:Body></soap12:Envelope>`;
-  const opts: any = { cert: c.pemChain, key: c.pemKey, certChain: c.pemChain, privateKey: c.pemKey, caCerts: CA_EXTRA ? [...ICP, CA_EXTRA] : ICP, http1: true, http2: false };
-  // @ts-ignore Deno.createHttpClient existe no Edge Runtime
-  const client = Deno.createHttpClient(opts);
-  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 25000);
-  try {
-    const r = await fetch(DIST_URL, {
-      method: 'POST', body: env, signal: ctl.signal,
-      headers: { 'Content-Type': 'application/soap+xml; charset=utf-8; action="http://www.portalfiscal.inf.br/nfe/wsdl/NFeDistribuicaoDFe/nfeDistDFeInteresse"' },
-      // @ts-ignore
-      client,
-    });
-    const xml = await r.text();
-    const docs = [...xml.matchAll(/<docZip[^>]*schema="([^"]+)"/g)].map(m => m[1].replace(/_v[\d.]+\.xsd$/, ''));
-    const tipos: Record<string, number> = {};
-    for (const d of docs) tipos[d] = (tipos[d] || 0) + 1;
-    return { http: r.status, cStat: tag(xml, 'cStat'), xMotivo: tag(xml, 'xMotivo'), ultNSU: tag(xml, 'ultNSU'), maxNSU: tag(xml, 'maxNSU'), documentos: docs.length, tipos, ...(tag(xml, 'cStat') ? {} : { inicio: xml.slice(0, 300) }) };
-  } catch (e) {
-    return { erro: String((e as Error)?.message || e).slice(0, 400) };
-  } finally { clearTimeout(t); try { client.close(); } catch { /**/ } }
+  const { data, error } = await admin.rpc('nfe_dist', { p_corpo: corpo });
+  if (error) return { erro: 'banco: ' + error.message.slice(0, 200) };
+  if (data?.erro) return { erro: String(data.erro) };
+  const xml = String(data?.xml || '');
+  const docs = [...xml.matchAll(/<docZip[^>]*schema="([^"]+)"/g)].map(m => m[1].replace(/_v[\d.]+\.xsd$/, ''));
+  const tipos: Record<string, number> = {};
+  for (const d of docs) tipos[d] = (tipos[d] || 0) + 1;
+  return { http: data?.http, cStat: tag(xml, 'cStat'), xMotivo: tag(xml, 'xMotivo'), ultNSU: tag(xml, 'ultNSU'), maxNSU: tag(xml, 'maxNSU'), documentos: docs.length, tipos, ...(tag(xml, 'cStat') ? {} : { inicio: xml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 200) }) };
 }
 
 async function guardado(): Promise<Cert | null> {
@@ -130,7 +117,11 @@ async function guardado(): Promise<Cert | null> {
   if (error) throw new Error('banco');
   const row = Array.isArray(data) ? data[0] : data;
   if (!row?.pfx || !row?.senha) return null;
-  return abrirCertificado(row.pfx, row.senha);
+  const c = abrirCertificado(row.pfx, row.senha);
+  // o banco precisa do certificado em PEM (cadeia + chave) para a extensão http; cria se ainda não existe
+  const { data: tem } = await admin.rpc('nfe_pem_existe');
+  if (tem !== true) await admin.rpc('nfe_pem_salvar', { p_cert: c.pemChain, p_key: c.pemKey });
+  return c;
 }
 
 Deno.serve(async (req) => {
@@ -155,13 +146,14 @@ Deno.serve(async (req) => {
       // só guarda se servir para baixar as notas da loja: e-CNPJ do CNPJ da loja e dentro da validade
       if (!c.info.cnpj_bate || c.info.vencido) return json({ ok: false, erro: c.info.vencido ? 'vencido' : 'outro_titular', certificado: c.info });
       const { error } = await admin.rpc('nfe_cert_salvar', { p_pfx: pfx, p_senha: senha });
-      if (error) return json({ ok: false, erro: 'banco' });
-      return json({ ok: true, salvo: true, certificado: c.info, sefaz: await consultaDist(c, CNPJ_LOJA) });
+      const { error: e2 } = await admin.rpc('nfe_pem_salvar', { p_cert: c.pemChain, p_key: c.pemKey });
+      if (error || e2) return json({ ok: false, erro: 'banco' });
+      return json({ ok: true, salvo: true, certificado: c.info, sefaz: await consultaDist(CNPJ_LOJA) });
     }
     if (body.action === 'testar') {
       const c = await guardado();
       if (!c) return json({ ok: false, erro: 'sem_certificado' });
-      return json({ ok: true, certificado: c.info, sefaz: await consultaDist(c, CNPJ_LOJA) });
+      return json({ ok: true, certificado: c.info, sefaz: await consultaDist(CNPJ_LOJA) });
     }
     if (body.action === 'apagar') {
       const { error } = await admin.rpc('nfe_cert_apagar');
