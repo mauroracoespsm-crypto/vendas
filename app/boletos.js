@@ -307,7 +307,23 @@
 @keyframes bcl{0%,100%{opacity:.2}50%{opacity:1}}
 .bolcam .bcmsg{color:#cfd6ff;margin-top:.6rem}.bolcam .bcmsg.bad{color:#ffb3bc}
 .bolbtns{display:inline-flex;gap:.45rem;flex-wrap:wrap;justify-content:flex-end}
-#tab-fin .ovgrid.fin{grid-template-columns:minmax(0,1fr) 300px}
+#tab-fin .ovgrid.fin{grid-template-columns:minmax(0,1fr) 280px}
+#tab-fin .fcls{margin-top:.7rem}
+#tab-fin .fdia{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.8rem .2rem .35rem;border-bottom:1.5px solid var(--line)}
+#tab-fin .fdia b{font-size:.98rem}#tab-fin .fdia em{margin-left:auto;font-style:normal;color:var(--muted);font-size:.85rem;font-weight:650}
+#tab-fin .fdia.r b{color:var(--red)}#tab-fin .fdia.ok b{color:var(--green)}
+#tab-fin .badge.y{background:#fff3c4;color:#7a5600}
+#tab-fin .fcl{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.4rem 1rem;align-items:center;padding:.6rem .2rem;border-bottom:1px solid var(--line)}
+#tab-fin .fcl:hover{background:#f7f8ff}
+#tab-fin .fcl.pg{opacity:.72}
+#tab-fin .fca{min-width:0}#tab-fin .fca b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tab-fin .fca small{display:flex;gap:.35rem;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:.8rem;margin-top:.15rem}
+#tab-fin .fcv{font-weight:800;font-size:1.02rem;text-align:right;white-space:nowrap}
+#tab-fin .fcb{display:flex;gap:.3rem;justify-content:flex-end}
+#tab-fin .fcb .ico{padding-left:.5rem;padding-right:.5rem}#tab-fin .fcb .vazio{visibility:hidden;display:inline-flex}
+#tab-fin .fcb .green,#tab-fin .fcb [data-fun]{min-width:6.6rem;justify-content:center}
+@media (max-width:640px){#tab-fin .fcl{grid-template-columns:minmax(0,1fr) auto}#tab-fin .fcb{grid-column:1/-1}#tab-fin .fcb .green,#tab-fin .fcb [data-fun]{flex:1}}
+
 @media (max-width:1100px){#tab-fin .ovgrid.fin{grid-template-columns:1fr}}
 .bolinha{display:inline-flex;align-items:center;gap:.3rem;margin-top:.25rem}
 .bolinha code{font-size:.74rem;color:var(--muted)}
@@ -390,6 +406,44 @@
     return h.replace(/<\/div>$/, item + '</div>');
   };
 
+  /* lista de contas mais limpa: agrupada por dia de vencimento, fornecedor em destaque e botões alinhados.
+     Usa as mesmas contas e na mesma ordem que o PDV filtrou; os botões têm os mesmos data-* do pdv.html. */
+  const diaTxt = v => { const t = new Date(v + 'T12:00').toLocaleDateString('pt-BR', {weekday:'short', day:'2-digit', month:'2-digit'}).replace('.', ''); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const quandoTxt = v => { const d = diasPara(v); return d < 0 ? ['Vencida há ' + -d + (d === -1 ? ' dia' : ' dias'), 'r'] : d === 0 ? ['Vence hoje', 'r'] : d === 1 ? ['Vence amanhã', 'y'] : d <= 7 ? ['Em ' + d + ' dias', ''] : ['', '']; };
+  function listaContas(tab) {
+    const tb = tab.querySelector('table.tbl'); if (!tb) return;
+    const ids = [...tb.querySelectorAll('tr [data-fed]')].map(b => b.dataset.fed);
+    const l = ids.map(id => contas.find(c => c.id === id)).filter(Boolean);
+    const linha = c => {
+      const f = c.fornId && fornById(c.fornId), quem = f ? f.nome : c.forn || '';
+      const tit = quem || c.desc, sub = [];
+      const dsc = quem && norm(c.desc).startsWith(norm(quem) + ' · ') ? c.desc.slice(quem.length + 3) : c.desc;
+      if (quem && norm(dsc) !== norm('Boleto ' + quem) && norm(dsc) !== norm(quem)) sub.push(esc(dsc));
+      if (c.nota && !/NF /.test(c.desc)) sub.push('NF ' + numNota(c.nota.numero));
+      if (c.rec) sub.push('parcela ' + c.rec.i + '/' + c.rec.n);
+      if (c.pago) sub.push('pago ' + brl(pagoVal(c)) + (c.pagoCom ? ' · ' + esc(c.pagoCom) : ''));
+      return '<div class="fcl' + (c.pago ? ' pg' : '') + '" title="' + esc(catContaNome(c)) + '">' +
+        '<div class="fca"><b>' + esc(tit) + '</b><small>' + (c.bol ? '<span class="badge b">' + esc(c.bol.nome) + '</span>' : '') + sub.join(' · ') + '</small></div>' +
+        '<div class="fcv">' + brl(c.valor) + '</div>' +
+        '<div class="fcb">' + (c.pago ? '<button type="button" class="mini" data-fun="' + c.id + '" title="Desfazer pagamento">' + ic('undo') + ' Desfazer</button>'
+          : '<button type="button" class="mini green" data-fpg="' + c.id + '">' + ic('check') + ' Pagar</button>') +
+        (c.bol && !c.pago ? '<button type="button" class="mini ico" data-bcopy="' + c.id + '" title="Copiar o código do boleto para pagar no banco" aria-label="Copiar código">' + ic('copy') + '</button>' : '<span class="mini ico vazio" aria-hidden="true">' + ic('copy') + '</span>') +
+        '<button type="button" class="mini ico" data-fed="' + c.id + '" title="Editar" aria-label="Editar">' + ic('edit') + '</button>' +
+        '<button type="button" class="mini ico danger" data-fdel="' + c.id + '" title="Apagar" aria-label="Apagar">' + ic('trash') + '</button></div></div>';
+    };
+    let h = '', i = 0;
+    const abertas = l.filter(c => !c.pago), pagas = l.filter(c => c.pago);
+    while (i < abertas.length) {
+      const v = abertas[i].venc, g = []; while (i < abertas.length && abertas[i].venc === v) g.push(abertas[i++]);
+      const q = quandoTxt(v);
+      h += '<div class="fdia' + (q[1] === 'r' ? ' r' : '') + '"><b>' + diaTxt(v) + '</b>' + (q[0] ? '<span class="badge ' + q[1] + '">' + q[0] + '</span>' : '') +
+        '<em>' + g.length + (g.length > 1 ? ' contas' : ' conta') + ' · ' + brl(g.reduce((a, c) => a + c.valor, 0)) + '</em></div>' + g.map(linha).join('');
+    }
+    if (pagas.length) h += '<div class="fdia ok"><b>Pagas</b><em>' + pagas.length + ' · ' + brl(pagas.reduce((a, c) => a + pagoVal(c), 0)) + '</em></div>' + pagas.map(linha).join('');
+    const box = tb.parentElement && tb.parentElement.children.length === 1 ? tb.parentElement : tb;
+    box.outerHTML = '<div class="fcls">' + h + '</div>';
+  }
+
   /* ================= tela Contas a pagar: botão "Ler boleto" e código nas linhas ================= */
   const origFin = renderFin;
   renderFin = function () {
@@ -399,17 +453,7 @@
       const box = document.createElement('span'); box.className = 'bolbtns';
       nova.replaceWith(box); box.innerHTML = '<button type="button" class="primary" id="fBol">' + ic('barcode') + ' Ler boleto</button>'; box.appendChild(nova);
     }
-    for (const tr of tab.querySelectorAll('table.tbl tr')) {
-      const b = tr.querySelector('[data-fed]'); if (!b) continue;
-      const c = contas.find(x => x.id === b.dataset.fed); if (!c) continue;
-      const td = tr.children[1]; if (!td) continue;
-      const f = c.fornId && fornById(c.fornId);
-      if (f && !(c.forn && norm(c.forn) === norm(f.nome))) td.querySelector('small.muted') && td.querySelector('small.muted').insertAdjacentHTML('beforeend', ' · ' + esc(f.nome));
-      if (c.nota) { const sm = td.querySelector('small.muted'); if (sm) sm.insertAdjacentHTML('beforeend', ' · NF ' + numNota(c.nota.numero)); }
-      if (c.bol) td.insertAdjacentHTML('beforeend', '<br><span class="bolinha"><span class="badge b">' + esc(c.bol.nome) + '</span>' +
-        (c.pago ? '' : '<button type="button" class="mini" data-bcopy="' + c.id + '" title="Copiar a linha digitável para pagar no banco">' + ic('copy') + ' Copiar código</button>') +
-        '<button type="button" class="mini" data-fed="' + c.id + '" title="Editar o boleto">' + ic('edit') + ' Editar</button></span>');
-    }
+    listaContas(tab);
     paintIcons(tab);
     return r;
   };
