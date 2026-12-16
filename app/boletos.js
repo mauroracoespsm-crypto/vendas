@@ -42,6 +42,13 @@
     return (id === '6' || id === '7') ? mod10(rest) === +b[3] : (id === '8' || id === '9') ? mod11(rest) === +b[3] : false;
   };
   const barraOk = b => barraBancoOk(b) || barraConvOk(b);
+  /* chave de acesso da NF-e (44 números, no código de barras do DANFE):
+     UF(2) AAMM(4) CNPJ do emitente(14) modelo(2) série(3) número(9) tipo(1) código(8) dígito(1) */
+  const chaveOk = c => { if (!/^\d{44}$/.test(c) || !/^(1[1-7]|2[1-9]|3[1235]|4[1-3]|5[0-3])$/.test(c.slice(0, 2)) || !/^(55|65|57|67)$/.test(c.slice(20, 22))) return false;
+    let t = 0, p = 2; for (let i = 42; i >= 0; i--) { t += +c[i] * p; p = p === 9 ? 2 : p + 1; } const r = t % 11; return (r < 2 ? 0 : 11 - r) === +c[43]; };
+  const codigoOk = c => barraOk(c) || chaveOk(c);
+  const lerChave = c => ({tipo:'nfe', chave:c, cnpj:c.slice(6, 20), mes:c.slice(4, 6) + '/20' + c.slice(2, 4), modelo:c.slice(20, 22), serie:+c.slice(22, 25), numero:+c.slice(25, 34)});
+  const numNota = n => Number(n).toLocaleString('pt-BR');
   /* Aceita: código de barras (44), linha digitável de boleto de banco (47) ou de conta de consumo (48). */
   function lerCodigo(txt) {
     const d = so(txt);
@@ -49,7 +56,7 @@
     let barras = '', linha = '', aviso = '';
     if (d.length === 44) {
       barras = d;
-      if (!barraOk(d)) return {erro:'O código de barras não confere (algum número trocado). Leia de novo.'};
+      if (!barraOk(d)) return chaveOk(d) ? lerChave(d) : {erro:'O código não confere (algum número trocado). Leia de novo.'};
     } else if (d.length === 47) {
       const c1 = d.slice(0, 9), c2 = d.slice(10, 20), c3 = d.slice(21, 31);
       if (mod10(c1) !== +d[9] || mod10(c2) !== +d[20] || mod10(c3) !== +d[31]) return {erro:'A linha digitável tem algum número errado. Confira os números no boleto.'};
@@ -110,6 +117,40 @@
     }
     return null;
   }
+/* ================= código de barras Code 128 (o da nota fiscal / DANFE) ================= */
+  const C128 = ('212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 ' +
+    '221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 ' +
+    '231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 ' +
+    '314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 ' +
+    '111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 ' +
+    '114131 311141 411131 211412 211214 211232 233111').split(' ');
+  const C128I = {}; C128.forEach((p, i) => { C128I[p] = i; });
+  function sim128(r, i) {
+    let t = 0; for (let k = 0; k < 6; k++) t += r[i + k]; const m = t / 11;
+    let s = ''; for (let k = 0; k < 6; k++) s += Math.min(4, Math.max(1, Math.round(r[i + k] / m)));
+    return s in C128I ? C128I[s] : -1;
+  }
+  function dec128(r, escuroPrimeiro) {
+    for (let i = escuroPrimeiro ? 0 : 1; i + 30 <= r.length; i += 2) {
+      const st = sim128(r, i); if (st < 103 || st > 105) continue;
+      if (i > 0) { let t = 0; for (let k = 0; k < 6; k++) t += r[i + k]; if (r[i - 1] < t / 11 * 4) continue; }
+      let set = st === 105 ? 'C' : st === 104 ? 'B' : 'A', soma = st, pos = 1, out = '', vals = [], j = i + 6;
+      while (j + 6 <= r.length) { const v = sim128(r, j); if (v < 0) break; if (v === 106) { vals.push(v); break; } vals.push(v); j += 6; }
+      if (vals[vals.length - 1] !== 106 || vals.length < 3) continue;
+      const dados = vals.slice(0, -2), chk = vals[vals.length - 2];
+      for (const v of dados) soma += v * pos++;
+      if (soma % 103 !== chk) continue;
+      let ok = true;
+      for (const v of dados) {
+        if (set === 'C') { if (v < 100) out += String(v).padStart(2, '0'); else if (v === 100) set = 'B'; else if (v === 101) set = 'A'; }
+        else if (v < 96) out += String.fromCharCode(set === 'B' ? v + 32 : v < 64 ? v + 32 : v - 64);
+        else if (v === 99) set = 'C'; else if (v === 100) set = 'B'; else if (v === 101) set = 'A';
+        else { ok = false; }
+      }
+      if (ok && out) return out;
+    }
+    return null;
+  }
   function runsDe(lin, n, limiar) {
     const r = []; let cur = lin[0] < limiar[0], len = 0; const primeiroEscuro = cur;
     for (let x = 0; x < n; x++) { const e = lin[x] < limiar[x]; if (e === cur) len++; else { r.push(len); len = 1; cur = e; } }
@@ -127,8 +168,9 @@
     lims.push(loc);
     for (const lim of lims) {
       const [r, esc] = runsDe(lin, n, lim);
-      let s = decRuns(r, esc); if (s) return s;
-      s = decRuns(r.slice().reverse(), (r.length % 2 === 1) === esc); if (s) return s;
+      const rv = r.slice().reverse(), escR = (r.length % 2 === 1) === esc;
+      let s = decRuns(r, esc) || decRuns(rv, escR); if (s) return s;
+      s = dec128(r, esc) || dec128(rv, escR); if (s && codigoOk(s)) return s;
     }
     return null;
   }
@@ -159,7 +201,7 @@
     try {
       const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
       if ('BarcodeDetector' in window) {
-        try { const det = new BarcodeDetector({formats:['itf']}); for (const c of await det.detect(img)) { const v = so(c.rawValue); if (barraOk(v)) return v; } } catch {}
+        try { const det = new BarcodeDetector({formats:['itf', 'code_128']}); for (const c of await det.detect(img)) { const v = so(c.rawValue); if (codigoOk(v)) return v; } } catch {}
       }
       for (const w of [1600, 2400, 1000]) { const r = lerImagem(imagemEmCanvas(img, w)); if (r) return r; }
       return null;
@@ -188,13 +230,13 @@
       } catch (e) { msg.textContent = 'Não consegui abrir a câmera (' + (e.name === 'NotAllowedError' ? 'permissão negada' : 'sem câmera') + '). Use o leitor, cole o código ou envie uma foto.'; msg.classList.add('bad'); return; }
       if (!vivo) return parar();
       vid.srcObject = stream; await vid.play().catch(() => {});
-      try { if ('BarcodeDetector' in window && (await BarcodeDetector.getSupportedFormats()).includes('itf')) det = new BarcodeDetector({formats:['itf']}); } catch {}
+      try { if ('BarcodeDetector' in window && (await BarcodeDetector.getSupportedFormats()).includes('itf')) det = new BarcodeDetector({formats:['itf', 'code_128']}); } catch {}
       const cv = document.createElement('canvas');
       const volta = async () => {
         if (!vivo) return;
         try {
           let cod = null;
-          if (det) { for (const c of await det.detect(vid)) { const v = so(c.rawValue); if (barraOk(v)) { cod = v; break; } } }
+          if (det) { for (const c of await det.detect(vid)) { const v = so(c.rawValue); if (codigoOk(v)) { cod = v; break; } } }
           if (!cod && vid.videoWidth) {
             // só a faixa do meio (onde fica a mira), em boa resolução
             const vw = vid.videoWidth, vh = vid.videoHeight, h = Math.round(vh * 0.36);
@@ -242,8 +284,8 @@
   const css = document.createElement('style'); css.id = 'mauroBoletosCss';
   css.textContent = `
 .bolbox{border:1.5px dashed var(--blue);border-radius:.8rem;padding:.75rem .85rem;background:#f5f7ff;margin-bottom:.8rem}
-.bolbox .bolin{display:flex;gap:.45rem;align-items:center;margin-top:.35rem;flex-wrap:wrap}
-.bolbox .bolin input{flex:1 1 260px;font-family:ui-monospace,Consolas,monospace;letter-spacing:.02em}
+.bolin{display:flex;gap:.45rem;align-items:center;margin-top:.35rem;flex-wrap:wrap}
+.bolin input{flex:1 1 260px;font-family:ui-monospace,Consolas,monospace;letter-spacing:.02em}
 .bolbox .boltit{display:flex;align-items:center;gap:.4rem;font-weight:750;color:var(--blue)}
 .bolres{margin-top:.6rem;border-radius:.65rem;padding:.55rem .7rem;background:#fff;border:1px solid var(--line);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem .8rem}
 .bolres small{display:block;color:var(--muted);font-size:.74rem;font-weight:650}.bolres b{font-size:1.02rem}
@@ -269,6 +311,9 @@
 .recbox{margin-top:.55rem;border:1px solid #bfe5cf;background:#f1fbf5;border-radius:.65rem;padding:.55rem .75rem;display:flex;flex-direction:column;gap:.15rem}
 .recbox .rech{color:var(--green);font-weight:700;font-size:.85rem;display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}
 .recbox small{color:var(--muted)}
+.notabox{display:flex;gap:.6rem;align-items:center;background:#fff;border:1px solid #c9d3ff;border-radius:.65rem;padding:.5rem .65rem;margin:.4rem 0 .2rem}
+.notabox>div{flex:1;min-width:0}.notabox small{display:block;color:var(--muted);font-size:.8rem;word-break:break-word}
+.notabox .nfi{display:grid;place-items:center;width:2.1rem;height:2.1rem;border-radius:.55rem;background:#edf0ff;color:var(--blue);flex:none}
 .fornlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:.8rem;margin-top:.8rem}
 .fornc{border:1px solid var(--line);border-radius:.85rem;padding:.8rem .9rem;background:#fff;display:flex;flex-direction:column;gap:.3rem}
 .fornc h3{margin:0;font-size:1.05rem;display:flex;justify-content:space-between;gap:.5rem;align-items:start}
@@ -342,6 +387,7 @@
       const td = tr.children[1]; if (!td) continue;
       const f = c.fornId && fornById(c.fornId);
       if (f && !(c.forn && norm(c.forn) === norm(f.nome))) td.querySelector('small.muted') && td.querySelector('small.muted').insertAdjacentHTML('beforeend', ' · ' + esc(f.nome));
+      if (c.nota) { const sm = td.querySelector('small.muted'); if (sm) sm.insertAdjacentHTML('beforeend', ' · NF ' + numNota(c.nota.numero)); }
       if (c.bol && !c.pago) td.insertAdjacentHTML('beforeend', '<br><span class="bolinha"><span class="badge b">' + esc(c.bol.nome) + '</span><button type="button" class="mini" data-bcopy="' + c.id + '" title="Copiar a linha digitável para pagar no banco">' + ic('copy') + ' Copiar código</button></span>');
     }
     paintIcons(tab);
@@ -357,13 +403,34 @@
 
   /* ================= janela da conta: caixa "Ler boleto" ================= */
   let lido = null;          // boleto lido na janela aberta
+  let nota = null;          // nota fiscal lida na janela aberta: {chave, cnpj, numero, serie, mes, rf}
   function novaPorBoleto(cod) { openConta(null); setTimeout(() => { const i = document.getElementById('bolCod'); if (i) { i.focus(); if (cod) { i.value = cod; aplicar(); } } }, 30); }
+  const leitorHTML = (pre, valor, ph) => '<div class="bolin"><input id="' + pre + 'Cod" inputmode="numeric" autocomplete="off" placeholder="' + ph + '" value="' + esc(valor || '') + '">' +
+      '<button type="button" class="mini" id="' + pre + 'Cam" title="Ler com a câmera">' + ic('cam') + ' Câmera</button>' +
+      '<label class="mini bolfile" style="margin:0;cursor:pointer" title="Enviar foto">' + ic('image') + ' Foto<input type="file" accept="image/*" id="' + pre + 'Arq" hidden></label></div>';
+  /* liga campo + câmera + foto: chama ler(origem) quando há código para conferir */
+  function ligarLeitor(pre, out, ler) {
+    const inp = document.getElementById(pre + 'Cod');
+    inp.addEventListener('input', () => ler('digitando'));
+    inp.addEventListener('paste', () => setTimeout(() => ler('colou'), 0));
+    // o leitor de código de barras "digita" rápido e aperta Enter: não pode enviar o formulário
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ler('leitor'); } });
+    document.getElementById(pre + 'Cam').addEventListener('click', () => abrirCamera(cod => { inp.value = cod; ler('camera'); }));
+    document.getElementById(pre + 'Arq').addEventListener('change', async e => {
+      const f = e.target.files[0]; if (!f) return; const o = out();
+      o.innerHTML = '<p class="hint" style="margin:.4rem 0 0">Procurando o código na foto…</p>';
+      await new Promise(r => setTimeout(r, 30));
+      const cod = await lerArquivo(f).catch(() => null); e.target.value = '';
+      if (cod) { inp.value = cod; ler('foto'); }
+      else { o.innerHTML = '<p class="bolerr">' + ic('alert') + ' Não achei o código nessa foto. Tire outra mais perto, com o papel deitado e bem iluminado, ou digite os números.</p>'; paintIcons(o); }
+    });
+    return inp;
+  }
   function caixaBoleto(c) {
     const ja = c && c.bol;
-    return '<div class="bolbox" id="bolBox"><div class="boltit">' + ic('barcode') + ' ' + (ja ? 'Boleto desta conta' : 'Ler boleto <small class="muted" style="font-weight:600">(opcional)</small>') + '</div>' +
-      '<div class="bolin"><input id="bolCod" inputmode="numeric" autocomplete="off" placeholder="Passe o leitor ou cole a linha digitável" value="' + (ja ? esc(linhaFmt(c.bol.linha)) : '') + '">' +
-      '<button type="button" class="mini" id="bolCam" title="Ler com a câmera">' + ic('cam') + ' Câmera</button>' +
-      '<label class="mini bolfile" style="margin:0;cursor:pointer" title="Enviar foto do boleto">' + ic('image') + ' Foto<input type="file" accept="image/*" id="bolArq" hidden></label></div>' +
+    return '<div class="bolbox" id="bolBox"><div class="boltit">' + ic('barcode') + ' ' + (ja ? 'Boleto desta conta' : 'Ler boleto ou nota fiscal <small class="muted" style="font-weight:600">(opcional)</small>') + '</div>' +
+      '<div id="bolNota"></div>' +
+      leitorHTML('bol', ja ? linhaFmt(c.bol.linha) : '', 'Passe o leitor no boleto ou na nota (DANFE), ou cole os números') +
       '<div id="bolOut"></div></div>';
   }
   function setVal(id, v) { const el = document.getElementById(id); if (el && v !== undefined && v !== null) { el.value = v; el.dispatchEvent(new Event('change', {bubbles:true})); } }
@@ -372,6 +439,44 @@
     const k = g.cats.find(x => /mercadoria/i.test(x.nome)); setVal('kG', g.id);
     if (k) setVal('kC', k.id);
   }
+  const fornByCnpj = c => c ? forns().find(f => f.cnpj === c) : null;
+  const notaTxt = n => 'NF ' + numNota(n.numero) + (n.serie > 1 ? ' série ' + n.serie : '');
+  function guardarNota(f, n) {
+    f.notas = (f.notas || []).filter(x => x.chave !== n.chave);
+    f.notas.push({chave:n.chave, numero:n.numero, serie:n.serie, mes:n.mes, at:new Date().toISOString()});
+    if (f.notas.length > 40) f.notas = f.notas.slice(-40);
+  }
+  /* nota fiscal lida na janela da conta: acha (ou busca na Receita) o fornecedor e deixa o campo livre para o boleto */
+  async function aplicarNota(n, inp) {
+    nota = n; inp.value = ''; inp.placeholder = 'Agora passe o leitor no boleto desta nota (opcional)';
+    document.getElementById('bolOut').innerHTML = '';
+    const box = document.getElementById('bolNota'), kF = document.getElementById('kF'), kD = document.getElementById('kD'), kO = document.getElementById('kO');
+    const ja = contas.filter(c => c.nota && c.nota.chave === n.chave);
+    const pinta = (txt) => {
+      box.innerHTML = '<div class="notabox"><span class="nfi">' + ic('receipt') + '</span><div><b>Nota fiscal ' + numNota(n.numero) + '</b>' + (n.serie > 1 ? ' · série ' + n.serie : '') + ' · ' + n.mes +
+        '<small>' + txt + '</small></div><button type="button" class="mini" id="bolNx" aria-label="Tirar a nota">' + ic('x') + '</button></div>' +
+        (ja.length ? '<p class="hint" style="margin:.35rem 0 0">Essa nota já tem ' + ja.length + (ja.length > 1 ? ' contas lançadas' : ' conta lançada') + ' (' + ja.map(c => dBr(c.venc)).join(', ') + '). Normal se o pagamento é parcelado.</p>' : '');
+      paintIcons(box);
+      document.getElementById('bolNx').addEventListener('click', () => { nota = null; box.innerHTML = ''; inp.placeholder = 'Passe o leitor no boleto ou na nota (DANFE), ou cole os números'; fornHint(); });
+    };
+    const poe = nome => {
+      if (kF) { kF.value = nome; fornHint(); }
+      if (kO && !kO.value.trim()) kO.value = notaTxt(n);
+      if (kD && (!kD.value.trim() || /^Boleto /.test(kD.value))) kD.value = ('Boleto ' + nome).slice(0, 60);
+      selecionarCompraMercadoria();
+    };
+    const f = fornByCnpj(n.cnpj);
+    if (f) { pinta(esc(f.nome) + ' · CNPJ ' + cnpjFmt(n.cnpj) + ' · <span class="bolok">fornecedor cadastrado</span>'); poe(f.nome); sound('ok'); inp.focus(); return; }
+    pinta('CNPJ ' + cnpjFmt(n.cnpj) + ' · buscando o fornecedor na Receita…');
+    const d = await buscarCnpj(n.cnpj);
+    if (nota !== n) return;
+    if (d && !d.naoAchou) {
+      n.rf = d; const nome = (d.fantasia || d.razao).slice(0, 50);
+      pinta(esc(d.razao) + ' · CNPJ ' + cnpjFmt(n.cnpj) + (d.situacao && !/ativa/i.test(d.situacao) ? ' · <b style="color:var(--red)">' + esc(d.situacao) + '</b>' : '') + '<br>Fornecedor novo: será cadastrado com os dados da Receita.');
+      poe(nome);
+    } else { pinta('CNPJ ' + cnpjFmt(n.cnpj) + ' · não consegui buscar o nome agora: digite o fornecedor abaixo.'); fornHint(); if (kF) kF.focus(); }
+    sound('ok'); if (kF && kF.value) inp.focus();
+  }
   function aplicar(origem) {
     const inp = document.getElementById('bolCod'), out = document.getElementById('bolOut'); if (!inp || !out) return;
     const t = so(inp.value);
@@ -379,9 +484,10 @@
     if (t.length < 44 && origem === 'digitando') { out.innerHTML = '<p class="hint" style="margin:.4rem 0 0">' + t.length + ' números…</p>'; return; }
     const b = lerCodigo(t);
     if (b.erro) { lido = null; out.innerHTML = '<p class="bolerr">' + ic('alert') + ' ' + esc(b.erro) + '</p>'; paintIcons(out); return; }
+    if (b.tipo === 'nfe') { aplicarNota(b, inp); return; }
     lido = b; inp.value = linhaFmt(b.linha);
     const dup = contas.find(c => c.bol && c.bol.barras === b.barras && c.id !== (inp.dataset.conta || ''));
-    const sug = sugerirForn(b);
+    const sug = nota ? null : sugerirForn(b);
     out.innerHTML = '<div class="bolres"><div><small>Valor</small><b>' + (b.valor ? brl(b.valor) : '—') + '</b></div><div><small>Vencimento</small><b>' + (b.venc ? dBr(b.venc) : '—') + '</b></div><div><small>' + (b.tipo === 'conv' ? 'Tipo' : 'Banco') + '</small><b>' + esc(b.nomeBanco) + '</b></div>' +
       '<div class="full">Código conferido ' + ic('check') + '</div></div>' +
       (b.aviso ? '<p class="hint" style="margin:.4rem 0 0">' + esc(b.aviso) + '</p>' : '') +
@@ -402,16 +508,18 @@
   function fornHint() {
     const kF = document.getElementById('kF'), h = document.getElementById('bolFh'); if (!kF || !h) return;
     const n = kF.value.trim(), f = fornByNome(n);
-    h.innerHTML = !n ? '' : f ? '<span class="bolok">' + ic('check') + ' Fornecedor cadastrado</span>' : '<label class="chk" style="margin:0"><input type="checkbox" id="bolNovoF" checked> Cadastrar "' + esc(n) + '" em Fornecedores</label>';
+    h.innerHTML = !n ? '' : f ? '<span class="bolok">' + ic('check') + ' Fornecedor cadastrado</span>' : '<label class="chk" style="margin:0"><input type="checkbox" id="bolNovoF" checked> Cadastrar "' + esc(n) + '" em Fornecedores' + (nota && nota.rf ? ' (com CNPJ e dados da Receita)' : nota ? ' (com o CNPJ da nota)' : '') + '</label>';
     paintIcons(h);
   }
   const origConta = openConta;
-  openConta = function (c) {
+  openConta = function (c, notaInicial) {
     const r = origConta.apply(this, arguments);
     lido = c && c.bol ? Object.assign({}, c.bol) : null;
+    nota = null;
     const body = document.getElementById('dlgBody');
     body.insertAdjacentHTML('afterbegin', caixaBoleto(c));
-    const inp = document.getElementById('bolCod'); if (c) inp.dataset.conta = c.id;
+    const inp = ligarLeitor('bol', () => document.getElementById('bolOut'), aplicar);
+    if (c) inp.dataset.conta = c.id;
     // fornecedor: lista do cadastro
     const kF = document.getElementById('kF');
     if (kF) {
@@ -420,22 +528,11 @@
       kF.insertAdjacentHTML('afterend', '<datalist id="bolFl">' + forns().slice().sort((a, b) => a.nome.localeCompare(b.nome)).map(f => '<option value="' + esc(f.nome) + '">').join('') + '</datalist><small class="hint" id="bolFh" style="display:block;margin-top:.25rem"></small>');
       kF.addEventListener('input', fornHint); fornHint();
     }
-    inp.addEventListener('input', () => aplicar('digitando'));
-    inp.addEventListener('paste', () => setTimeout(() => aplicar('colou'), 0));
-    // o leitor de código de barras "digita" rápido e aperta Enter: não pode enviar o formulário
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); aplicar('leitor'); } });
-    document.getElementById('bolCam').addEventListener('click', () => abrirCamera(cod => { inp.value = cod; aplicar('camera'); }));
-    document.getElementById('bolArq').addEventListener('change', async e => {
-      const f = e.target.files[0]; if (!f) return; const out = document.getElementById('bolOut');
-      out.innerHTML = '<p class="hint" style="margin:.4rem 0 0">Procurando o código na foto…</p>';
-      await new Promise(r => setTimeout(r, 30));
-      const cod = await lerArquivo(f).catch(() => null); e.target.value = '';
-      if (cod) { inp.value = cod; aplicar('foto'); }
-      else { out.innerHTML = '<p class="bolerr">' + ic('alert') + ' Não achei o código nessa foto. Tire outra mais perto, com o boleto deitado e bem iluminado, ou digite a linha digitável.</p>'; paintIcons(out); }
-    });
     if (lido) aplicar('editar');
+    if (c && c.nota) { const nb = document.getElementById('bolNota'); nota = Object.assign({}, c.nota); nb.innerHTML = '<div class="notabox"><span class="nfi">' + ic('receipt') + '</span><div><b>Nota fiscal ' + numNota(c.nota.numero) + '</b> · ' + esc(c.nota.mes || '') + '<small>Chave ' + esc(c.nota.chave) + '</small></div></div>'; }
+    if (notaInicial) setTimeout(() => aplicarNota(Object.assign({}, notaInicial), inp), 0);
     paintIcons(body);
-    // ao salvar: guarda o boleto na conta e liga ao fornecedor
+    // ao salvar: guarda boleto e nota na conta e liga ao fornecedor
     const okOrig = dlgOnOk;
     dlgOnOk = function () {
       const antes = new Set(contas.map(x => x.id));
@@ -445,19 +542,51 @@
       const res = okOrig();
       if (res === false) return false;
       let f = fornByNome(nome);
-      if (!f && criarF) { f = {id:uid(), nome, cnpj:'', fone:'', contato:'', obs:'', chaves:[], criado:new Date().toISOString()}; forns().push(f); }
+      if (!f && criarF) {
+        const rf = nota && nota.rf;
+        f = {id:uid(), nome, cnpj: nota && !fornByCnpj(nota.cnpj) ? nota.cnpj : '', fone: rf ? rf.fone : '', contato:'', obs:'', chaves:[], criado:new Date().toISOString(),
+          razao: rf ? rf.razao : '', endereco: rf ? rf.endereco : '', email: rf ? rf.email : '', situacao: rf ? rf.situacao : ''};
+        forns().push(f);
+      }
+      if (f && nota && !f.cnpj && !fornByCnpj(nota.cnpj)) f.cnpj = nota.cnpj;
       const alvo = c ? [c] : contas.filter(x => !antes.has(x.id));
       for (const x of alvo) {
         if (f) x.fornId = f.id; else delete x.fornId;
         if (x === alvo[0] || !lido) { if (lido) x.bol = {barras:lido.barras, linha:lido.linha, banco:lido.banco, nome:lido.nomeBanco}; else delete x.bol; }
+        if (nota) x.nota = {chave:nota.chave, numero:nota.numero, serie:nota.serie, mes:nota.mes}; else delete x.nota;
       }
       if (f && lido) aprender(f, lido);
+      if (f && nota) guardarNota(f, nota);
       if (f || criarF) saveForn();
       saveFin(); renderFin();
       return res;
     };
     return r;
   };
+
+  /* ================= ler nota fiscal pela tela Fornecedores ================= */
+  function lerNotaDlg() {
+    openDlg('Ler nota fiscal', '<p class="hint" style="margin-top:0">Passe o leitor no código de barras da nota (DANFE), use a câmera ou digite os 44 números da <b>chave de acesso</b>. O fornecedor é cadastrado sozinho pelo CNPJ.</p>' +
+      leitorHTML('nf', '', 'Chave de acesso da nota') + '<div id="nfOut"></div>', null, null);
+    const out = document.getElementById('nfOut');
+    const inp = ligarLeitor('nf', () => out, async origem => {
+      const t = so(inp.value);
+      if (!t) { out.innerHTML = ''; return; }
+      if (t.length < 44 && origem === 'digitando') { out.innerHTML = '<p class="hint" style="margin:.4rem 0 0">' + t.length + ' de 44 números…</p>'; return; }
+      if (!chaveOk(t)) { out.innerHTML = '<p class="bolerr">' + ic('alert') + ' ' + (barraOk(t) || t.length === 47 || t.length === 48 ? 'Isso é um boleto. Para lançar boleto use <b>Contas a pagar → Ler boleto</b>.' : 'A chave não confere (algum número errado). Leia de novo.') + '</p>'; paintIcons(out); return; }
+      const n = lerChave(t); inp.value = t.replace(/(\d{4})(?=\d)/g, '$1 ');
+      const f = fornByCnpj(n.cnpj);
+      if (!f) { $('dlg').close(); editForn(null, n.cnpj, n); return; }
+      const nova = !(f.notas || []).some(x => x.chave === n.chave);
+      guardarNota(f, n); saveForn(); sound('ok'); renderForn();
+      out.innerHTML = '<div class="notabox" style="margin-top:.6rem"><span class="nfi">' + ic('receipt') + '</span><div><b>Nota ' + numNota(n.numero) + ' de ' + esc(f.nome) + '</b> · ' + n.mes + '<small>' + (nova ? 'Nota guardada no fornecedor.' : 'Essa nota já estava guardada.') + '</small></div></div>' +
+        '<p style="margin-top:.7rem;display:flex;gap:.5rem;flex-wrap:wrap"><button type="button" class="primary" id="nfBol">' + ic('barcode') + ' Lançar boleto desta nota</button><button type="button" class="mini" id="nfOutra">Ler outra nota</button></p>';
+      paintIcons(out);
+      document.getElementById('nfBol').addEventListener('click', () => { $('dlg').close(); showTab('fin'); openConta(null, n); });
+      document.getElementById('nfOutra').addEventListener('click', () => { inp.value = ''; out.innerHTML = ''; inp.focus(); });
+    });
+    inp.focus();
+  }
 
   /* ================= tela Fornecedores ================= */
   const fF = {q:''};
@@ -473,14 +602,15 @@
         (f.endereco ? '<span class="fl">' + esc(f.endereco) + '</span>' : '') +
         (f.fone || f.contato ? '<span class="fl">' + esc([f.contato, foneFmt(f.fone)].filter(Boolean).join(' · ')) + '</span>' : '') +
         (f.obs ? '<span class="fl">' + esc(f.obs) + '</span>' : '') +
+        (f.notas && f.notas.length ? (n => '<span class="fl">' + ic('receipt') + ' Última nota: nº ' + numNota(n.numero) + ' · ' + esc(n.mes) + (f.notas.length > 1 ? ' (' + f.notas.length + ' notas)' : '') + '</span>')(f.notas[f.notas.length - 1]) : '') +
         '<div class="fv"><span><small class="muted">A pagar</small><br><b>' + brl(ab.reduce((a, c) => a + c.valor, 0)) + '</b></span>' + (prox ? '<span><small class="muted">Próximo vencimento</small><br><b>' + dBr(prox.venc) + '</b></span>' : '') + '</div>' +
         '<div class="fb"><button type="button" class="mini" data-fcontas="' + f.id + '">' + ic('file') + ' Contas</button><button type="button" class="mini" data-fbol="' + f.id + '">' + ic('barcode') + ' Lançar boleto</button>' +
         (w ? '<a class="mini" href="' + w + '" target="_blank" rel="noopener" style="text-decoration:none">' + ic('zap') + ' WhatsApp</a>' : '') +
         '<button type="button" class="mini" data-fedit="' + f.id + '" aria-label="Editar">' + ic('edit') + '</button></div></div>';
     };
-    tabForn.innerHTML = '<div class="top" style="margin-bottom:.8rem"><h1 class="admh" style="margin:0">' + ic('truck') + ' Fornecedores</h1><button type="button" class="accent" id="fnNovo">' + ic('plus') + ' Novo fornecedor</button></div>' +
+    tabForn.innerHTML = '<div class="top" style="margin-bottom:.8rem"><h1 class="admh" style="margin:0">' + ic('truck') + ' Fornecedores</h1><span class="bolbtns"><button type="button" class="primary" id="fnNota">' + ic('receipt') + ' Ler nota fiscal</button><button type="button" class="accent" id="fnNovo">' + ic('plus') + ' Novo fornecedor</button></span></div>' +
       '<div class="card"><div class="vfil"><div class="scan">' + ic('search') + '<input id="fnQ" placeholder="Buscar por nome, CNPJ ou telefone" value="' + esc(fF.q) + '" autocomplete="off"></div></div>' +
-      (l.length ? '<div class="fornlist">' + l.map(card).join('') + '</div>' : '<p class="empty">' + ic('truck') + '<b>' + (forns().length ? 'Nenhum fornecedor com essa busca.' : 'Nenhum fornecedor cadastrado ainda.') + '</b><br>' + (forns().length ? '' : 'Cadastre em <b>Novo fornecedor</b> ou direto ao lançar um boleto.') + '</p>') + '</div>';
+      (l.length ? '<div class="fornlist">' + l.map(card).join('') + '</div>' : '<p class="empty">' + ic('truck') + '<b>' + (forns().length ? 'Nenhum fornecedor com essa busca.' : 'Nenhum fornecedor cadastrado ainda.') + '</b><br>' + (forns().length ? '' : 'Cadastre em <b>Novo fornecedor</b>, lendo uma <b>nota fiscal</b> ou direto ao lançar um boleto.') + '</p>') + '</div>';
     paintIcons(tabForn);
     const qi = document.getElementById('fnQ');
     qi.addEventListener('input', () => { fF.q = qi.value; const p = qi.selectionStart; renderForn(); const n = document.getElementById('fnQ'); n.focus(); n.setSelectionRange(p, p); });
@@ -488,6 +618,7 @@
   tabForn.addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t) return; const d = t.dataset;
     if (t.id === 'fnNovo') return editForn(null);
+    if (t.id === 'fnNota') return lerNotaDlg();
     if (d.fedit) return editForn(fornById(d.fedit));
     if (d.fcontas) { const f = fornById(d.fcontas); fFin.q = f ? f.nome : ''; fFin.st = 'apagar'; return showTab('fin'); }
     if (d.fbol) { const f = fornById(d.fbol); showTab('fin'); novaPorBoleto(); setTimeout(() => { const k = document.getElementById('kF'); if (k && f) { k.value = f.nome; fornHint(); } }, 40); }
@@ -527,10 +658,11 @@
     return null;
   }
 
-  function editForn(f, preCnpj) {
+  function editForn(f, preCnpj, notaPend) {
     const novo = !f, cs = f ? contasDo(f) : [];
     let rf = f && f.razao ? {razao:f.razao, endereco:f.endereco || '', email:f.email || '', situacao:f.situacao || ''} : null;   // dados da Receita
     openDlg(novo ? 'Novo fornecedor' : 'Editar fornecedor',
+      (notaPend ? '<div class="notabox" style="margin-top:0;margin-bottom:.7rem"><span class="nfi">' + ic('receipt') + '</span><div><b>Nota fiscal ' + numNota(notaPend.numero) + '</b> · ' + notaPend.mes + '<small>Fornecedor novo. Confira os dados e cadastre: a nota fica guardada nele.</small></div></div>' : '') +
       '<label>CNPJ ou CPF<span class="cnpjin"><input id="fnC" inputmode="numeric" maxlength="18" placeholder="Digite o CNPJ: o resto se preenche sozinho" value="' + esc(f ? cnpjFmt(f.cnpj) : preCnpj ? cnpjFmt(preCnpj) : '') + '"><button type="button" class="mini primary" id="fnBusca">' + ic('search') + ' Buscar na Receita</button></span></label>' +
       '<div id="fnRec"></div>' +
       '<label style="margin-top:.6rem">Nome (como você chama)<input id="fnN" maxlength="50" placeholder="Ex. Premier Pet, Distribuidora X" value="' + esc(f ? f.nome : '') + '"></label>' +
@@ -545,7 +677,7 @@
         const outro = cnpj && forns().find(x => x !== f && x.cnpj === cnpj); if (outro) return dlgErr('Esse CNPJ já está cadastrado em ' + outro.nome + '.');
         const base = {nome, cnpj, fone:so(document.getElementById('fnF').value), contato:document.getElementById('fnV').value.trim(), obs:document.getElementById('fnO').value.trim(),
           razao: rf ? rf.razao : '', endereco: rf ? rf.endereco : '', email: rf ? rf.email : '', situacao: rf ? rf.situacao : ''};
-        if (novo) forns().push({id:uid(), ...base, chaves:[], criado:new Date().toISOString()});
+        if (novo) { const nf = {id:uid(), ...base, chaves:[], criado:new Date().toISOString()}; if (notaPend && cnpj === notaPend.cnpj) guardarNota(nf, notaPend); forns().push(nf); }
         else { const antigo = f.nome; Object.assign(f, base); if (antigo !== nome) { for (const c of contas) if (c.fornId === f.id || norm(c.forn || '') === norm(antigo)) { c.fornId = f.id; c.forn = nome; } saveFin(); } }
         saveForn(); sound('ok'); feedback(novo ? 'Fornecedor cadastrado.' : 'Fornecedor salvo.'); if (curTab === 'forn') renderForn();
       });
@@ -592,7 +724,7 @@
     });
   }
 
-  window.MauroBoletos = {lerCodigo, lerImagem, barraOk, vencFator};
+  window.MauroBoletos = {lerCodigo, lerImagem, barraOk, chaveOk, vencFator};
   renderSide();
   if (curTab === 'fin') renderFin();
 })();
