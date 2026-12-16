@@ -290,7 +290,9 @@
 .bolres{margin-top:.6rem;border-radius:.65rem;padding:.55rem .7rem;background:#fff;border:1px solid var(--line);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem .8rem}
 .bolres small{display:block;color:var(--muted);font-size:.74rem;font-weight:650}.bolres b{font-size:1.02rem}
 .bolres .full{grid-column:1/-1;font-size:.82rem;color:var(--green);font-weight:650}
-.bolerr{margin-top:.5rem;color:var(--red);font-weight:650}.bolok{color:var(--green)}
+.bolerr{margin-top:.5rem;color:var(--red);font-weight:650}.bolerr .limpo{color:var(--muted);font-weight:600}.bolok{color:var(--green)}
+.boldup{margin-top:.55rem;border:1.5px solid #f0b9c0;background:#fdecee;color:#7a1522;border-radius:.65rem;padding:.6rem .75rem;display:flex;flex-direction:column;gap:.25rem;align-items:flex-start}
+.boldup>b{color:var(--red);display:flex;align-items:center;gap:.35rem;font-size:1.02rem}
 .bolsug{margin-top:.45rem;font-size:.88rem}
 .bolcam{border:0;border-radius:1rem;padding:.8rem;width:min(760px,96vw);background:#0f1430;color:#fff}
 .bolcam::backdrop{background:rgba(10,14,40,.7)}
@@ -411,10 +413,23 @@
   /* liga campo + câmera + foto: chama ler(origem) quando há código para conferir */
   function ligarLeitor(pre, out, ler) {
     const inp = document.getElementById(pre + 'Cod');
-    inp.addEventListener('input', () => ler('digitando'));
-    inp.addEventListener('paste', () => setTimeout(() => ler('colou'), 0));
+    /* Leitura com erro vinda do leitor (ou colada): limpa o campo sozinho para passar o leitor de novo.
+       O leitor "digita" muito rápido; quem digita à mão não perde o que digitou. */
+    let ini = 0;
+    const limpaSeErro = (r, origem) => Promise.resolve(r).then(v => {
+      if (v !== 'erro') return;
+      inp.value = ''; inp.focus();
+      const o = out(), p = o && o.querySelector('.bolerr');
+      if (p && !p.querySelector('.limpo')) p.insertAdjacentHTML('beforeend', ' <span class="limpo">' + (origem === 'colou' ? 'Campo limpo: cole de novo.' : 'Campo limpo: passe o leitor de novo.') + '</span>');
+    });
+    inp.addEventListener('input', () => { if (inp.value.length <= 1) ini = performance.now(); ler('digitando'); });
+    inp.addEventListener('paste', () => setTimeout(() => limpaSeErro(ler('colou'), 'colou'), 0));
     // o leitor de código de barras "digita" rápido e aperta Enter: não pode enviar o formulário
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ler('leitor'); } });
+    inp.addEventListener('keydown', e => {
+      if (e.key !== 'Enter') return; e.preventDefault();
+      const n = inp.value.length, rapido = n > 3 && (performance.now() - ini) / n < 45;
+      const r = ler('leitor'); if (rapido) limpaSeErro(r, 'leitor');
+    });
     document.getElementById(pre + 'Cam').addEventListener('click', () => abrirCamera(cod => { inp.value = cod; ler('camera'); }));
     document.getElementById(pre + 'Arq').addEventListener('change', async e => {
       const f = e.target.files[0]; if (!f) return; const o = out();
@@ -483,7 +498,7 @@
     if (!t) { lido = null; out.innerHTML = ''; return; }
     if (t.length < 44 && origem === 'digitando') { out.innerHTML = '<p class="hint" style="margin:.4rem 0 0">' + t.length + ' números…</p>'; return; }
     const b = lerCodigo(t);
-    if (b.erro) { lido = null; out.innerHTML = '<p class="bolerr">' + ic('alert') + ' ' + esc(b.erro) + '</p>'; paintIcons(out); return; }
+    if (b.erro) { lido = null; out.innerHTML = '<p class="bolerr">' + ic('alert') + ' ' + esc(b.erro) + '</p>'; paintIcons(out); return 'erro'; }
     if (b.tipo === 'nfe') { aplicarNota(b, inp); return; }
     lido = b; inp.value = linhaFmt(b.linha);
     const dup = contas.find(c => c.bol && c.bol.barras === b.barras && c.id !== (inp.dataset.conta || ''));
@@ -491,9 +506,14 @@
     out.innerHTML = '<div class="bolres"><div><small>Valor</small><b>' + (b.valor ? brl(b.valor) : '—') + '</b></div><div><small>Vencimento</small><b>' + (b.venc ? dBr(b.venc) : '—') + '</b></div><div><small>' + (b.tipo === 'conv' ? 'Tipo' : 'Banco') + '</small><b>' + esc(b.nomeBanco) + '</b></div>' +
       '<div class="full">Código conferido ' + ic('check') + '</div></div>' +
       (b.aviso ? '<p class="hint" style="margin:.4rem 0 0">' + esc(b.aviso) + '</p>' : '') +
-      (dup ? '<p class="bolerr">' + ic('alert') + ' Esse boleto já foi lançado: ' + esc(dup.desc) + ', vence ' + dBr(dup.venc) + (dup.pago ? ' (já pago)' : '') + '.</p>' : '') +
-      (sug ? '<p class="bolsug bolok">' + ic('check') + ' Parece ser de <b>' + esc(sug.nome) + '</b> (igual a boletos anteriores).</p>' : '');
+      (dup ? (() => { const df = dup.fornId && fornById(dup.fornId), st = stConta(dup);
+        return '<div class="boldup"><b>' + ic('alert') + ' Esse boleto já foi cadastrado</b>' +
+          '<span>' + esc(dup.desc) + (df || dup.forn ? ' · ' + esc(df ? df.nome : dup.forn) : '') + '</span>' +
+          '<span>' + brl(dup.valor) + ' · vence ' + dBr(dup.venc) + ' · <span class="badge ' + st[1] + '">' + st[0] + '</span></span>' +
+          '<button type="button" class="mini" id="bolDupAbre">' + ic('edit') + ' Abrir essa conta</button></div>'; })() : '') +
+      (sug && !dup ? '<p class="bolsug bolok">' + ic('check') + ' Parece ser de <b>' + esc(sug.nome) + '</b> (igual a boletos anteriores).</p>' : '');
     paintIcons(out);
+    if (dup) { const ab = document.getElementById('bolDupAbre'); if (ab) ab.addEventListener('click', () => { $('dlg').close(); openConta(dup); }); sound('error'); return 'dup'; }
     if (origem === 'editar') return;
     if (b.valor) setVal('kV', moneyTxt(b.valor));
     if (b.venc) setVal('kVe', b.venc);
@@ -537,6 +557,7 @@
     dlgOnOk = function () {
       const antes = new Set(contas.map(x => x.id));
       if (inp.value.trim() && !lido) return dlgErr('O código do boleto não confere. Corrija ou apague o código.');
+      if (lido && contas.some(x => x.bol && x.bol.barras === lido.barras && x !== c)) return dlgErr('Esse boleto já foi cadastrado. Abra a conta que já existe ou apague o código.');
       const nome = kF ? kF.value.trim() : '';
       const novoF = document.getElementById('bolNovoF'), criarF = nome && !fornByNome(nome) && novoF && novoF.checked;
       const res = okOrig();
@@ -573,7 +594,7 @@
       const t = so(inp.value);
       if (!t) { out.innerHTML = ''; return; }
       if (t.length < 44 && origem === 'digitando') { out.innerHTML = '<p class="hint" style="margin:.4rem 0 0">' + t.length + ' de 44 números…</p>'; return; }
-      if (!chaveOk(t)) { out.innerHTML = '<p class="bolerr">' + ic('alert') + ' ' + (barraOk(t) || t.length === 47 || t.length === 48 ? 'Isso é um boleto. Para lançar boleto use <b>Contas a pagar → Ler boleto</b>.' : 'A chave não confere (algum número errado). Leia de novo.') + '</p>'; paintIcons(out); return; }
+      if (!chaveOk(t)) { out.innerHTML = '<p class="bolerr">' + ic('alert') + ' ' + (barraOk(t) || t.length === 47 || t.length === 48 ? 'Isso é um boleto. Para lançar boleto use <b>Contas a pagar → Ler boleto</b>.' : 'A chave não confere (algum número errado). Leia de novo.') + '</p>'; paintIcons(out); return 'erro'; }
       const n = lerChave(t); inp.value = t.replace(/(\d{4})(?=\d)/g, '$1 ');
       const f = fornByCnpj(n.cnpj);
       if (!f) { $('dlg').close(); editForn(null, n.cnpj, n); return; }
