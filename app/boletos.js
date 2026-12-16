@@ -390,7 +390,9 @@
       const f = c.fornId && fornById(c.fornId);
       if (f && !(c.forn && norm(c.forn) === norm(f.nome))) td.querySelector('small.muted') && td.querySelector('small.muted').insertAdjacentHTML('beforeend', ' · ' + esc(f.nome));
       if (c.nota) { const sm = td.querySelector('small.muted'); if (sm) sm.insertAdjacentHTML('beforeend', ' · NF ' + numNota(c.nota.numero)); }
-      if (c.bol && !c.pago) td.insertAdjacentHTML('beforeend', '<br><span class="bolinha"><span class="badge b">' + esc(c.bol.nome) + '</span><button type="button" class="mini" data-bcopy="' + c.id + '" title="Copiar a linha digitável para pagar no banco">' + ic('copy') + ' Copiar código</button></span>');
+      if (c.bol) td.insertAdjacentHTML('beforeend', '<br><span class="bolinha"><span class="badge b">' + esc(c.bol.nome) + '</span>' +
+        (c.pago ? '' : '<button type="button" class="mini" data-bcopy="' + c.id + '" title="Copiar a linha digitável para pagar no banco">' + ic('copy') + ' Copiar código</button>') +
+        '<button type="button" class="mini" data-fed="' + c.id + '" title="Editar o boleto">' + ic('edit') + ' Editar</button></span>');
     }
     paintIcons(tab);
     return r;
