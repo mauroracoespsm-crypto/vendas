@@ -207,7 +207,7 @@ main iframe.on { visibility:visible; }
     } catch (e) { console.warn(e); }
   }
   function injectAnim(f) {
-    try { const d = f.contentDocument; if (!d || d.getElementById('mauroAnim')) return; const sc = d.createElement('script'); sc.id = 'mauroAnim'; sc.src = 'anim.js?v=3'; d.body.appendChild(sc); } catch (e) { console.warn(e); }
+    try { const d = f.contentDocument; if (!d || d.getElementById('mauroAnim')) return; const sc = d.createElement('script'); sc.id = 'mauroAnim'; sc.src = 'anim.js?v=4'; d.body.appendChild(sc); } catch (e) { console.warn(e); }
   }
   function noTrans(f) {
     try { const d = f.contentDocument; const s = d.createElement('style'); s.textContent = '*,*::before,*::after{transition:none!important;animation-duration:0s!important;animation-delay:0s!important}'; d.head.appendChild(s); return () => s.remove(); } catch (e) { return () => {}; }
@@ -375,6 +375,61 @@ main iframe.on { visibility:visible; }
   document.addEventListener('click', e => { if (!nvp.hidden && !nvp.contains(e.target) && !nv.contains(e.target)) { nvp.hidden = true; entAtualiza(); } });
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js');
+})();
+</script>
+<script>
+/* Micro-animações da barra de cima (2026-12): o destaque da aba desliza, a aba nova entra suave,
+   o painel da Nuvem nasce do botão e o botão da Nuvem vira barra de progresso quando você pede para sincronizar. */
+(() => {
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const nav = document.querySelector('#bar nav'), nv = document.getElementById('nv'), nvp = document.getElementById('nvp');
+  const st = document.createElement('style');
+  st.textContent = '#bar nav{position:relative}#bar nav .tabline{position:absolute;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--yellow);pointer-events:none}' +
+    '#bar nav a.slidto{border-bottom-color:transparent!important}' +
+    '#nv{position:relative;overflow:hidden}#nv .nvfill{position:absolute;inset:0;width:0;background:rgba(241,204,49,.35);transition:width .35s ease;pointer-events:none}#nv>i,#nv>span{position:relative}' +
+    '#nv.pronto{background:#14613d;border-color:#14613d}#nv.pronto span{animation:nvpronto .4s cubic-bezier(.34,1.7,.5,1)}@keyframes nvpronto{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}';
+  document.head.appendChild(st);
+  /* 4. o sublinhado amarelo escorrega de PDV para Entregas */
+  let cur = nav.querySelector('a[aria-current]');
+  new MutationObserver(() => {
+    const now = nav.querySelector('a[aria-current]'); if (now === cur) return;
+    const old = cur; cur = now;
+    if (!old || !now || calm()) return;
+    const nr = nav.getBoundingClientRect(), a = old.getBoundingClientRect(), b = now.getBoundingClientRect();
+    nav.querySelectorAll('.tabline').forEach(x => x.remove());
+    const line = document.createElement('i'); line.className = 'tabline'; nav.appendChild(line); now.classList.add('slidto');
+    const L = r => ({left:(r.left - nr.left) + 'px', width:r.width + 'px'});
+    const an = line.animate([L(a), {left:Math.min(a.left, b.left) - nr.left + 'px', width:Math.max(a.right, b.right) - Math.min(a.left, b.left) + 'px', offset:.45}, L(b)], {duration:380, easing:'cubic-bezier(.3,.7,.3,1)', fill:'forwards'});
+    an.onfinish = an.oncancel = () => { line.remove(); now.classList.remove('slidto'); };
+  }).observe(nav, {subtree:true, attributes:true, attributeFilter:['aria-current']});
+  /* 5. a aba que entra aparece suave (sem piscar) */
+  new MutationObserver(ms => {
+    for (const m of ms) { const f = m.target; if (f.tagName !== 'IFRAME' || !f.classList.contains('on') || m.oldValue && m.oldValue.includes('on') || !f.dataset.ok || calm()) continue;
+      f.animate([{opacity:0, transform:'translateY(10px)'}, {opacity:1, transform:'none'}], {duration:260, easing:'cubic-bezier(.2,.8,.2,1)'}); }
+  }).observe(document.getElementById('frames'), {subtree:true, attributes:true, attributeFilter:['class'], attributeOldValue:true});
+  /* 7. o painel da Nuvem nasce do botão que foi tocado */
+  new MutationObserver(() => {
+    if (nvp.hidden || calm()) return;
+    const a = nv.getBoundingClientRect(), b = nvp.getBoundingClientRect(), o = (a.left + a.width / 2 - b.left) + 'px ' + (a.top + a.height / 2 - b.top) + 'px';
+    nvp.animate([{transformOrigin:o, transform:'scale(.2)', opacity:0, borderRadius:'40px'}, {transformOrigin:o, transform:'scale(1.02)', opacity:1, offset:.7}, {transformOrigin:o, transform:'none', opacity:1, borderRadius:'14px'}], {duration:340, easing:'cubic-bezier(.2,.9,.3,1)'});
+  }).observe(nvp, {attributes:true, attributeFilter:['hidden']});
+  /* 6. botão que vira barra de progresso: ao pedir "Sincronizar agora" (ou ao entrar), o botão Nuvem enche e termina em "Pronto" */
+  let pedido = 0, p = 0, iv = 0;
+  const fill = () => nv.querySelector('.nvfill') || nv.insertBefore(Object.assign(document.createElement('b'), {className:'nvfill'}), nv.firstChild);
+  nvp.addEventListener('click', e => { if (e.target.closest('#nvAgora')) pedido = Date.now(); }, true);
+  nvp.addEventListener('submit', () => { pedido = Date.now(); }, true);
+  const orig = window.mauroNuvem;
+  if (typeof orig === 'function') window.mauroNuvem = o => {
+    orig(o);
+    const meu = Date.now() - pedido < 30000;
+    if (!meu) return;
+    if (o.st === 'sync' && !iv) { p = 8; const f = fill(); f.style.width = p + '%'; iv = setInterval(() => { p += (90 - p) * .15; f.style.width = p.toFixed(1) + '%'; }, 150); }
+    else if (o.st === 'ok' && (iv || p)) {
+      clearInterval(iv); iv = 0; pedido = 0; const f = fill(); f.style.width = '100%';
+      setTimeout(() => { f.remove(); p = 0; nv.classList.add('pronto'); nv.querySelector('span').textContent = '✓ Pronto';
+        setTimeout(() => { nv.classList.remove('pronto'); orig(o); }, 1400); }, calm() ? 0 : 350);
+    } else if (o.st === 'erro' || o.st === 'offline') { clearInterval(iv); iv = 0; pedido = 0; p = 0; const f = nv.querySelector('.nvfill'); if (f) f.remove(); }
+  };
 })();
 </script>
 </body>
