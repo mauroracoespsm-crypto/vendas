@@ -265,6 +265,10 @@
 @media (max-width:1100px){#tab-fin .ovgrid.fin{grid-template-columns:1fr}}
 .bolinha{display:inline-flex;align-items:center;gap:.3rem;margin-top:.25rem}
 .bolinha code{font-size:.74rem;color:var(--muted)}
+.cnpjin{display:flex;gap:.45rem;align-items:center}.cnpjin input{flex:1}
+.recbox{margin-top:.55rem;border:1px solid #bfe5cf;background:#f1fbf5;border-radius:.65rem;padding:.55rem .75rem;display:flex;flex-direction:column;gap:.15rem}
+.recbox .rech{color:var(--green);font-weight:700;font-size:.85rem;display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}
+.recbox small{color:var(--muted)}
 .fornlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:.8rem;margin-top:.8rem}
 .fornc{border:1px solid var(--line);border-radius:.85rem;padding:.8rem .9rem;background:#fff;display:flex;flex-direction:column;gap:.3rem}
 .fornc h3{margin:0;font-size:1.05rem;display:flex;justify-content:space-between;gap:.5rem;align-items:start}
@@ -459,12 +463,14 @@
   const fF = {q:''};
   function renderForn() {
     const q = norm(fF.q);
-    const l = forns().filter(f => !q || norm(f.nome + ' ' + f.cnpj + ' ' + f.fone + ' ' + (f.contato || '') + ' ' + (f.obs || '')).includes(q)).sort((a, b) => a.nome.localeCompare(b.nome));
+    const l = forns().filter(f => !q || norm(f.nome + ' ' + f.cnpj + ' ' + f.fone + ' ' + (f.contato || '') + ' ' + (f.obs || '') + ' ' + (f.razao || '')).includes(q)).sort((a, b) => a.nome.localeCompare(b.nome));
     const card = f => {
       const cs = contasDo(f), ab = cs.filter(c => !c.pago), venc = ab.filter(c => diasPara(c.venc) < 0), prox = ab.slice().sort((a, b) => a.venc.localeCompare(b.venc))[0];
       const w = zap(f.fone);
       return '<div class="fornc"><h3><span>' + esc(f.nome) + '</span>' + (venc.length ? '<span class="badge r">' + venc.length + ' vencida' + (venc.length > 1 ? 's' : '') + '</span>' : ab.length ? '<span class="badge">' + ab.length + ' a pagar</span>' : cs.length ? '<span class="badge g">em dia</span>' : '') + '</h3>' +
-        (f.cnpj ? '<span class="fl">CNPJ ' + esc(cnpjFmt(f.cnpj)) + '</span>' : '') +
+        (f.razao && norm(f.razao) !== norm(f.nome) ? '<span class="fl"><b>' + esc(f.razao) + '</b></span>' : '') +
+        (f.cnpj ? '<span class="fl">CNPJ ' + esc(cnpjFmt(f.cnpj)) + (f.situacao && !/ativa/i.test(f.situacao) ? ' · <b style="color:var(--red)">' + esc(f.situacao) + '</b>' : '') + '</span>' : '') +
+        (f.endereco ? '<span class="fl">' + esc(f.endereco) + '</span>' : '') +
         (f.fone || f.contato ? '<span class="fl">' + esc([f.contato, foneFmt(f.fone)].filter(Boolean).join(' · ')) + '</span>' : '') +
         (f.obs ? '<span class="fl">' + esc(f.obs) + '</span>' : '') +
         '<div class="fv"><span><small class="muted">A pagar</small><br><b>' + brl(ab.reduce((a, c) => a + c.valor, 0)) + '</b></span>' + (prox ? '<span><small class="muted">Próximo vencimento</small><br><b>' + dBr(prox.venc) + '</b></span>' : '') + '</div>' +
@@ -486,28 +492,103 @@
     if (d.fcontas) { const f = fornById(d.fcontas); fFin.q = f ? f.nome : ''; fFin.st = 'apagar'; return showTab('fin'); }
     if (d.fbol) { const f = fornById(d.fbol); showTab('fin'); novaPorBoleto(); setTimeout(() => { const k = document.getElementById('kF'); if (k && f) { k.value = f.nome; fornHint(); } }, 40); }
   });
-  function editForn(f) {
+  /* ================= dados públicos do CNPJ (Receita Federal) ================= */
+  const cnpjOk = c => {
+    if (!/^\d{14}$/.test(c) || /^(\d)\1+$/.test(c)) return false;
+    const dv = n => { let t = 0, p = n - 7; for (let i = 0; i < n; i++) { t += +c[i] * p--; if (p < 2) p = 9; } const r = t % 11; return r < 2 ? 0 : 11 - r; };
+    return dv(12) === +c[12] && dv(13) === +c[13];
+  };
+  const PEQ = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'a', 'o']), SIGLA = new Set(['ltda', 'me', 'epp', 'eireli', 's/a', 'sa', 'cia', 'ss']);
+  const bonito = t => String(t || '').toLowerCase().split(/\s+/).filter(Boolean).map((w, i) =>
+    SIGLA.has(w.replace(/\.$/, '')) ? (w === 'ltda' ? 'Ltda' : w === 'cia' ? 'Cia' : w.toUpperCase()) : i && PEQ.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  const juntaEnd = (tipo, rua, num, comp, bairro, cidade, uf, cep) => {
+    const r = [bonito([tipo, rua].filter(Boolean).join(' ')) + (num ? ', ' + num : ''), comp ? bonito(comp) : '', bonito(bairro), [bonito(cidade), uf].filter(Boolean).join('/'), cep ? 'CEP ' + so(cep).replace(/^(\d{5})(\d{3})$/, '$1-$2') : ''];
+    return r.filter(x => x && x.trim()).join(' · ');
+  };
+  /* BrasilAPI (grátis, sem cadastro); se falhar, tenta a publica.cnpj.ws. Devolve null se não achar. */
+  async function buscarCnpj(c) {
+    const tempo = ms => { const ac = new AbortController(); setTimeout(() => ac.abort(), ms); return ac.signal; };
+    try {
+      const r = await fetch('https://brasilapi.com.br/api/cnpj/v1/' + c, {signal:tempo(9000)});
+      if (r.status === 404) return {naoAchou:true};
+      if (r.ok) { const d = await r.json(); return {
+        razao: bonito(d.razao_social), fantasia: bonito(d.nome_fantasia), fone: so(d.ddd_telefone_1 || d.ddd_telefone_2), email: String(d.email || '').toLowerCase(),
+        endereco: juntaEnd(d.descricao_tipo_de_logradouro, d.logradouro, d.numero, d.complemento, d.bairro, d.municipio, d.uf, d.cep),
+        situacao: bonito(d.descricao_situacao_cadastral)}; }
+    } catch {}
+    try {
+      const r = await fetch('https://publica.cnpj.ws/cnpj/' + c, {signal:tempo(9000)});
+      if (r.status === 404 || r.status === 400) return {naoAchou:true};
+      if (r.ok) { const d = await r.json(), e = d.estabelecimento || {}; return {
+        razao: bonito(d.razao_social), fantasia: bonito(e.nome_fantasia), fone: so((e.ddd1 || '') + (e.telefone1 || '')), email: String(e.email || '').toLowerCase(),
+        endereco: juntaEnd(e.tipo_logradouro, e.logradouro, e.numero, e.complemento, e.bairro, (e.cidade || {}).nome, (e.estado || {}).sigla, e.cep),
+        situacao: bonito(e.situacao_cadastral)}; }
+    } catch {}
+    return null;
+  }
+
+  function editForn(f, preCnpj) {
     const novo = !f, cs = f ? contasDo(f) : [];
+    let rf = f && f.razao ? {razao:f.razao, endereco:f.endereco || '', email:f.email || '', situacao:f.situacao || ''} : null;   // dados da Receita
     openDlg(novo ? 'Novo fornecedor' : 'Editar fornecedor',
-      '<label>Nome<input id="fnN" maxlength="50" placeholder="Ex. Premier Pet, Distribuidora X" value="' + esc(f ? f.nome : '') + '"></label>' +
-      '<div class="row2" style="margin-top:.6rem"><label>CNPJ ou CPF<input id="fnC" inputmode="numeric" maxlength="18" placeholder="Opcional" value="' + esc(f ? cnpjFmt(f.cnpj) : '') + '"></label><label>Telefone / WhatsApp<input id="fnF" inputmode="tel" maxlength="20" placeholder="Opcional" value="' + esc(f ? foneFmt(f.fone) : '') + '"></label></div>' +
-      '<div class="row2" style="margin-top:.6rem"><label>Vendedor / contato<input id="fnV" maxlength="40" placeholder="Opcional" value="' + esc(f ? f.contato || '' : '') + '"></label><label>Observação<input id="fnO" maxlength="80" placeholder="Ex. pedido toda segunda" value="' + esc(f ? f.obs || '' : '') + '"></label></div>' +
+      '<label>CNPJ ou CPF<span class="cnpjin"><input id="fnC" inputmode="numeric" maxlength="18" placeholder="Digite o CNPJ: o resto se preenche sozinho" value="' + esc(f ? cnpjFmt(f.cnpj) : preCnpj ? cnpjFmt(preCnpj) : '') + '"><button type="button" class="mini primary" id="fnBusca">' + ic('search') + ' Buscar na Receita</button></span></label>' +
+      '<div id="fnRec"></div>' +
+      '<label style="margin-top:.6rem">Nome (como você chama)<input id="fnN" maxlength="50" placeholder="Ex. Premier Pet, Distribuidora X" value="' + esc(f ? f.nome : '') + '"></label>' +
+      '<div class="row2" style="margin-top:.6rem"><label>Telefone / WhatsApp<input id="fnF" inputmode="tel" maxlength="20" placeholder="Opcional" value="' + esc(f ? foneFmt(f.fone) : '') + '"></label><label>Vendedor / contato<input id="fnV" maxlength="40" placeholder="Opcional" value="' + esc(f ? f.contato || '' : '') + '"></label></div>' +
+      '<label style="margin-top:.6rem">Observação<input id="fnO" maxlength="80" placeholder="Ex. pedido toda segunda" value="' + esc(f ? f.obs || '' : '') + '"></label>' +
       (f && f.chaves && f.chaves.length ? '<p class="hint" style="margin-top:.6rem">' + ic('check') + ' O sistema já reconhece boletos deste fornecedor (' + f.chaves.length + ' lido' + (f.chaves.length > 1 ? 's' : '') + ').</p>' : '') +
       (!novo ? '<p style="margin-top:.8rem"><button type="button" class="mini danger" id="fnDel">' + ic('trash') + ' Apagar fornecedor</button></p>' : ''),
       novo ? 'Cadastrar' : 'Salvar', () => {
-        const nome = document.getElementById('fnN').value.trim(); if (!nome) return dlgErr('Escreva o nome do fornecedor.');
+        const nome = document.getElementById('fnN').value.trim(); if (!nome) return dlgErr('Escreva o nome do fornecedor (ou busque pelo CNPJ).');
         const dono = fornByNome(nome); if (dono && dono !== f) return dlgErr('Já existe um fornecedor com esse nome.');
         const cnpj = soCnpj(document.getElementById('fnC').value); if (cnpj && cnpj.length !== 14 && cnpj.length !== 11) return dlgErr('O CNPJ tem 14 números (CPF tem 11).');
-        const base = {nome, cnpj, fone:so(document.getElementById('fnF').value), contato:document.getElementById('fnV').value.trim(), obs:document.getElementById('fnO').value.trim()};
+        const outro = cnpj && forns().find(x => x !== f && x.cnpj === cnpj); if (outro) return dlgErr('Esse CNPJ já está cadastrado em ' + outro.nome + '.');
+        const base = {nome, cnpj, fone:so(document.getElementById('fnF').value), contato:document.getElementById('fnV').value.trim(), obs:document.getElementById('fnO').value.trim(),
+          razao: rf ? rf.razao : '', endereco: rf ? rf.endereco : '', email: rf ? rf.email : '', situacao: rf ? rf.situacao : ''};
         if (novo) forns().push({id:uid(), ...base, chaves:[], criado:new Date().toISOString()});
         else { const antigo = f.nome; Object.assign(f, base); if (antigo !== nome) { for (const c of contas) if (c.fornId === f.id || norm(c.forn || '') === norm(antigo)) { c.fornId = f.id; c.forn = nome; } saveFin(); } }
-        saveForn(); sound('ok'); feedback(novo ? 'Fornecedor cadastrado.' : 'Fornecedor salvo.'); renderForn();
+        saveForn(); sound('ok'); feedback(novo ? 'Fornecedor cadastrado.' : 'Fornecedor salvo.'); if (curTab === 'forn') renderForn();
       });
-    const del = document.getElementById('fnDel');
+    const $i = id => document.getElementById(id), out = $i('fnRec'), inC = $i('fnC'), bt = $i('fnBusca');
+    const mostra = () => {
+      if (!rf) { out.innerHTML = ''; return; }
+      const ativa = !rf.situacao || /ativa/i.test(rf.situacao);
+      out.innerHTML = '<div class="recbox"><div class="rech">' + ic('check') + ' Dados da Receita Federal' + (rf.situacao ? ' <span class="badge ' + (ativa ? 'g' : 'r') + '">' + esc(rf.situacao) + '</span>' : '') + '</div>' +
+        '<b>' + esc(rf.razao) + '</b>' + (rf.endereco ? '<small>' + esc(rf.endereco) + '</small>' : '') + (rf.email ? '<small>' + esc(rf.email) + '</small>' : '') + '</div>' +
+        (ativa ? '' : '<p class="bolerr">' + ic('alert') + ' Atenção: esse CNPJ não está ativo na Receita.</p>');
+      paintIcons(out);
+    };
+    let ultimo = '';
+    const busca = async (manual) => {
+      const c = soCnpj(inC.value);
+      if (c.length === 11) { if (manual) out.innerHTML = '<p class="hint">CPF não tem consulta pública. Preencha o nome à mão.</p>'; return; }
+      if (c.length !== 14) { if (manual) out.innerHTML = '<p class="bolerr">' + ic('alert') + ' Digite os 14 números do CNPJ.</p>', paintIcons(out); return; }
+      if (!cnpjOk(c)) { out.innerHTML = '<p class="bolerr">' + ic('alert') + ' Esse CNPJ tem algum número errado. Confira.</p>'; paintIcons(out); return; }
+      if (c === ultimo && !manual) return; ultimo = c;
+      inC.value = cnpjFmt(c);
+      const outro = forns().find(x => x !== f && x.cnpj === c);
+      if (outro) { out.innerHTML = '<p class="bolerr">' + ic('alert') + ' Esse CNPJ já está cadastrado em <b>' + esc(outro.nome) + '</b>.</p>'; paintIcons(out); return; }
+      bt.disabled = true; out.innerHTML = '<p class="hint">Buscando na Receita Federal…</p>';
+      const d = await buscarCnpj(c); bt.disabled = false;
+      if (soCnpj(inC.value) !== c) return;
+      if (!d) { out.innerHTML = '<p class="bolerr">' + ic('alert') + ' Não consegui consultar agora (sem internet ou o serviço está fora). Preencha à mão ou tente de novo.</p>'; paintIcons(out); ultimo = ''; return; }
+      if (d.naoAchou) { out.innerHTML = '<p class="bolerr">' + ic('alert') + ' CNPJ não encontrado na Receita.</p>'; paintIcons(out); return; }
+      rf = {razao:d.razao, endereco:d.endereco, email:d.email, situacao:d.situacao};
+      const n = $i('fnN'), fo = $i('fnF');
+      if (!n.value.trim()) n.value = (d.fantasia || d.razao).slice(0, 50);
+      if (!so(fo.value) && d.fone) fo.value = foneFmt(d.fone);
+      mostra(); sound('ok');
+    };
+    bt.addEventListener('click', () => busca(true));
+    inC.addEventListener('input', () => { if (soCnpj(inC.value).length === 14) busca(false); });
+    inC.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); busca(true); } });
+    mostra();
+    if (preCnpj) busca(false); else if (novo) inC.focus();
+    const del = $i('fnDel');
     if (del) del.addEventListener('click', () => {
       if (!confirm('Apagar ' + f.nome + '?' + (cs.length ? ' As ' + cs.length + ' contas dele continuam, só deixam de estar ligadas ao cadastro.' : ''))) return;
       MF.list = forns().filter(x => x !== f); for (const c of contas) if (c.fornId === f.id) delete c.fornId;
-      saveForn(); saveFin(); document.getElementById('dlg').close(); feedback('Fornecedor apagado.'); renderForn();
+      saveForn(); saveFin(); $i('dlg').close(); feedback('Fornecedor apagado.'); renderForn();
     });
   }
 
