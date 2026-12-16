@@ -1007,6 +1007,70 @@ button.accent,.golink{box-shadow:none}
 button[data-go]{background:var(--yellow);border-color:var(--yellow);color:#1b2354}
 button[data-go]:hover:not(:disabled){background:#f1cc31;filter:brightness(.95)}
 #prodDetail [data-add]:not(:disabled),button[data-go]:not(:disabled),#coNext,#confirmBtn:not(:disabled),#fab{box-shadow:0 6px 16px rgba(241,204,49,.38)}
+/* ===== micro-animações (2026-12): interruptor que estica, segurar p/ confirmar, ímã, menu que desliza, botão-progresso, busca, rolagem ===== */
+/* 1. interruptor: as caixinhas de liga/desliga viram chave; a bolinha estica ao trocar de lado */
+label.chk>input[type=checkbox],.hday>input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;position:relative;width:2.6rem;height:1.5rem;margin:0 .6rem 0 0;padding:0;border:0;border-radius:1rem;background:#cfd5e6;cursor:pointer;transition:background-color .25s;vertical-align:middle}
+label.chk>input[type=checkbox]::before,.hday>input[type=checkbox]::before{content:"";position:absolute;top:.2rem;left:.2rem;width:1.1rem;height:1.1rem;border-radius:1rem;background:#fff;box-shadow:0 1px 3px rgba(10,16,64,.3);transition:left .3s cubic-bezier(.5,1.6,.4,.8)}
+label.chk>input[type=checkbox]:checked,.hday>input[type=checkbox]:checked{background:var(--blue)}
+label.chk>input[type=checkbox]:checked::before,.hday>input[type=checkbox]:checked::before{left:1.3rem}
+label.chk>input[type=checkbox]:focus-visible,.hday>input[type=checkbox]:focus-visible{outline:3px solid #5872de;outline-offset:2px}
+label.chk>input[type=checkbox]:disabled{opacity:.5;cursor:default}
+/* 2. segurar para confirmar */
+.holdbtn{position:relative;overflow:hidden;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.holdbtn>.holdfill{position:absolute;inset:0;background:rgba(164,38,53,.2);transform-origin:left center;transform:scaleX(0);pointer-events:none;border-radius:inherit}
+.holdtip{position:fixed;z-index:500;pointer-events:none;padding:.42rem .7rem;border-radius:.6rem;background:#1b2354;color:#fff;font-size:.8rem;font-weight:650;white-space:nowrap;box-shadow:0 6px 18px rgba(10,16,64,.3)}
+.holdtip::after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:#1b2354}
+/* 3. ímã: o deslocamento é suave */
+#cartTop,button[data-go],#confirmBtn,#coNext,#fab,#prodDetail .padd [data-add]{transition:background-color .15s,filter .15s,transform .45s cubic-bezier(.34,1.9,.5,1),translate .22s ease-out}
+.seg button:not([aria-pressed=true]){background:transparent}
+/* 10. coração de líquido (favoritos) */
+.prod.mini{position:relative}
+.fav{position:absolute;top:.5rem;right:.5rem;z-index:3;width:2.3rem;height:2.3rem;padding:0;margin:0;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.92);border:1px solid var(--line);color:#e0445a;box-shadow:0 3px 10px rgba(10,16,64,.12)}
+.fav:hover:not(:disabled){background:#fff;filter:none}
+.fav svg{width:1.35rem;height:1.35rem;overflow:visible}
+.fav .hl{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.fav .liq{fill:currentColor;animation:favwave 1.1s linear infinite;animation-play-state:paused}
+.fav .lv{transform:translateY(13px);transition:transform 1s cubic-bezier(.35,.1,.25,1)}
+.fav[aria-pressed=true] .lv{transform:translateY(-6px)}
+.fav.filling .liq,.fav.drain .liq{animation-play-state:running}
+.fav.filling{animation:favpop .55s .75s cubic-bezier(.34,1.8,.5,1)}
+.fav.drain .lv{transition-duration:.6s}
+@keyframes favwave{from{transform:translateX(0)}to{transform:translateX(12px)}}
+@keyframes favpop{0%{transform:scale(1)}40%{transform:scale(1.28)}100%{transform:scale(1)}}
+.prod.mini:has(.fav) .soldout,.prod.mini:has(.fav) .pimg:has(.alsog,.granelTag) .bftag,#prodDetail .pimg:has(.fav) .soldout{right:3.1rem}
+#prodDetail .pimg .fav{top:.8rem;right:.8rem;width:2.7rem;height:2.7rem}
+#prodDetail .pimg .fav svg{width:1.55rem;height:1.55rem}
+/* 4. menu que desliza: a "pílula" do item ativo escorrega até o novo item */
+.navpill{position:absolute;z-index:0;pointer-events:none}
+.bottomnav a,.seg button,.asnav button{position:relative;z-index:1}
+.slidto{background:transparent!important;box-shadow:none!important}
+.slidto::before,.slidto::after{opacity:0!important}
+/* 5. fotos aparecem suaves quando terminam de carregar */
+html.imgfx .pimg img{opacity:0;filter:blur(6px);transform:scale(1.03);transition:opacity .45s ease,filter .5s ease,transform .5s ease}
+html.imgfx .pimg img.ld{opacity:1;filter:none;transform:none}
+/* 6. botão que vira barra de progresso */
+button.prog{position:relative;overflow:hidden;--p:0%}
+button.prog::before{content:"";position:absolute;inset:0;width:var(--p);background:rgba(255,255,255,.38);transition:width .35s ease;pointer-events:none}
+button.prog.ready{background:var(--green)!important;border-color:var(--green)!important;color:#fff!important}
+button.prog.ready::before{display:none}
+button.prog .pronto{display:inline-flex;align-items:center;gap:.4rem;animation:prontoIn .4s cubic-bezier(.34,1.7,.5,1)}
+@keyframes prontoIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+button.shake{animation:shake .4s ease}
+@keyframes shake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+/* 8. busca que abre suave */
+.search{transition:max-width .4s cubic-bezier(.2,.9,.3,1.1)}
+.search input{transition:box-shadow .3s,padding .3s}
+.search svg{transition:color .2s,transform .3s}
+.search:focus-within input{box-shadow:0 0 0 3px #f1cc31,0 8px 26px rgba(10,16,64,.28)}
+.search:focus-within svg{color:var(--blue);transform:translateY(-50%) scale(1.12)}
+@media(min-width:900px){.search:focus-within{max-width:720px}}
+#admQ{transition:max-width .4s cubic-bezier(.2,.9,.3,1.1),box-shadow .3s}
+#admQ:focus{max-width:480px!important;box-shadow:0 0 0 3px #d5dbff}
+/* 9. progresso que acompanha a rolagem */
+#scrollbar{position:fixed;left:0;top:0;height:3px;width:100%;z-index:25;pointer-events:none;background:linear-gradient(90deg,var(--yellow),#ffe27a);transform-origin:left center;transform:scaleX(0);opacity:0;transition:opacity .25s}
+#scrollbar.on{opacity:1}
+html.noanim .pimg img,html.noanim .search{transition:none}
+@media (prefers-reduced-motion:reduce){.pimg img{opacity:1;filter:none;transform:none}}
 </style>
 </head>
 <body>
@@ -1035,6 +1099,7 @@ button[data-go]:hover:not(:disabled){background:#f1cc31;filter:brightness(.95)}
       <div class="top"><h2>Comprar por categoria</h2><a class="seeall" href="#/c/all">Ver tudo</a></div>
       <div class="railwrap"><button type="button" class="rarrow l" data-rail="catRail" aria-label="Voltar"></button><div class="catrail" id="catRail" aria-label="Categorias"><div class="cattrack" id="catTrack"></div></div><button type="button" class="rarrow r" data-rail="catRail" aria-label="Adiantar"></button></div>
     </div>
+    <div class="hsec" id="favSec" hidden><div class="top"><h2>Seus favoritos</h2><a class="seeall" href="#/c/fav">Ver todos</a></div><div class="vitrine" id="favRail"></div></div>
     <div class="hsec" id="againSec" hidden><div class="top"><h2>Comprar de novo</h2><a class="seeall" href="#/pedidos">Meus pedidos</a></div><div class="again" id="again"></div></div>
     <div class="petpick"><h2>Para qual pet?</h2><div class="pgrid" id="petGrid"></div></div>
     <div class="hsec">
@@ -1339,6 +1404,7 @@ button[data-go]:hover:not(:disabled){background:#f1cc31;filter:brightness(.95)}
   </section>
 </main>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><clipPath id="hrtClip" clipPathUnits="userSpaceOnUse"><path d="M12 20.6S2.6 15 2.6 8.9C2.6 6.3 4.6 4.3 7.1 4.3c2 0 3.5 1.1 4.9 2.9 1.4-1.8 2.9-2.9 4.9-2.9 2.5 0 4.5 2 4.5 4.6 0 6.1-9.4 11.7-9.4 11.7z"/></clipPath></defs></svg>
 <nav class="bottomnav" id="bottomNav" aria-label="Menu">
   <a href="#/" data-nav="home"><span data-ic="home"></span>Início</a>
   <a href="#/c/all" data-nav="cat"><span data-ic="grid"></span>Produtos</a>
@@ -1493,6 +1559,7 @@ const dt = iso => new Date(iso).toLocaleString('pt-BR', {day:'2-digit', month:'2
 
 /* ícones (mesmo estilo do Entregas) */
 const ICONS = {
+  heart:'<path d="M12 20.6S2.6 15 2.6 8.9C2.6 6.3 4.6 4.3 7.1 4.3c2 0 3.5 1.1 4.9 2.9 1.4-1.8 2.9-2.9 4.9-2.9 2.5 0 4.5 2 4.5 4.6 0 6.1-9.4 11.7-9.4 11.7z"/>',
   search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   cart:'<path d="M3 4h2l2.4 11h10.8L21 8H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/>',
   paw:'<circle cx="6.5" cy="10.5" r="1.8"/><circle cx="10" cy="6.5" r="1.8"/><circle cx="14" cy="6.5" r="1.8"/><circle cx="17.5" cy="10.5" r="1.8"/><path d="M12 12c-3 0-5.5 3.5-5.5 6 0 1.5 1.5 2.5 3 2l2.5-.8 2.5.8c1.5.5 3-.5 3-2 0-2.5-2.5-6-5.5-6z"/>',
@@ -1999,6 +2066,7 @@ function showOrderDialog(o, note) {
 function renderCats() {
   const all = [{id:'all', nome:'Todos', ic:'grid'}, ...CATS.filter(c => c.id === ui.cat || products.some(p => p.active && p.cat === c.id))];
   if (products.some(p => p.active && hasGranel(p))) all.splice(2, 0, {id:'granel', nome:'A granel', ic:'scale'});
+  if (ui.cat === 'fav' || favList().length) all.splice(1, 0, {id:'fav', nome:'Favoritos', ic:'heart'});
   if (bfActive()) all.unshift({id:'bf', nome:'Black Friday', ic:'bf'});
   if (ui.cat === 'bf' && !bfActive()) ui.cat = 'all';
   $('cats').innerHTML = all.map(c => '<button type="button" data-cat="' + c.id + '" aria-pressed="' + (ui.cat === c.id) + '"' + (c.id === 'bf' ? ' class="bfcat"' : '') + '>' + ic(c.ic) + c.nome + '</button>').join('');
@@ -2023,6 +2091,7 @@ function visibleProducts() {
   const q = norm(ui.q).split(' ').filter(Boolean);
   let list = products.filter(p => p.active && p.vars.length);
   if (ui.cat === 'bf') list = list.filter(inBf);
+  else if (ui.cat === 'fav') list = list.filter(p => isFav(p.id));
   else if (ui.cat === 'granel') list = list.filter(hasGranel);
   else if (ui.cat !== 'all') list = list.filter(p => p.cat === ui.cat);
   if (ui.pet !== 'all') list = list.filter(p => p.pet === ui.pet || (p.pet === 'todos' && (ui.pet === 'cao' || ui.pet === 'gato')));
@@ -2053,7 +2122,7 @@ function cardHTML(p, full = false) {
   const out = soldOut(p), c = catOf(p.cat), bf = bfActive();
   const promo = bf && hasBf(vr);
   let h = '<article class="prod' + (full ? ' full' : '') + (G ? ' granel' : '') + '" data-id="' + p.id + '">';
-  h += '<div class="pimg c-' + c.id + '">' + (p.img ? '<img src="' + p.img + '" alt="' + esc(nm(p.name)) + '" loading="lazy" decoding="async">' : noPhoto(p, G ? 'scale' : c.ic)) + '<span class="pet">' + PETS[p.pet] + '</span>' + (out ? '<span class="soldout">Esgotado</span>' : '') +
+  h += '<div class="pimg c-' + c.id + '">' + (p.img ? '<img src="' + p.img + '" alt="' + esc(nm(p.name)) + '" loading="lazy" decoding="async">' : noPhoto(p, G ? 'scale' : c.ic)) + '<span class="pet">' + PETS[p.pet] + '</span>' + (full ? favBtn(p) : '') + (out ? '<span class="soldout">Esgotado</span>' : '') +
     (bf && inBf(p) ? '<span class="bftag">Black Friday</span>' : '') + (G ? '<span class="granelTag">A granel</span>' : bigBag(p, vi) && cfg.raio ? '<span class="freetag">Frete grátis até ' + raioTxt() + '</span>' : '') + '</div>';
   h += '<div class="pbody"><h3>' + esc(nm(p.name)) + '</h3>' + (p.desc ? '<p class="pdesc">' + esc(p.desc) + '</p>' : '');
   if (p.vars.length > 1) {
@@ -2084,7 +2153,7 @@ function miniCardHTML(p) {
   const promo = bf && inBf(p);
   let h = '<article class="prod mini" data-id="' + p.id + '">';
   h += '<a class="pimg c-' + c.id + '" href="' + href + '" aria-label="' + esc(nm(p.name)) + '">' + (p.img ? '<img src="' + p.img + '" alt="' + esc(nm(p.name)) + '" loading="lazy" decoding="async">' : noPhoto(p, sizes.length ? c.ic : 'scale')) + '<span class="pet">' + PETS[p.pet] + '</span>' +
-    (out ? '<span class="soldout">Esgotado</span>' : '') + (promo ? '<span class="bftag">Black Friday</span>' : '') + (G && sizes.length ? '<span class="alsog">Também a granel</span>' : G ? '<span class="granelTag">A granel</span>' : '') + '</a>';
+    (out ? '<span class="soldout">Esgotado</span>' : '') + (promo ? '<span class="bftag">Black Friday</span>' : '') + (G && sizes.length ? '<span class="alsog">Também a granel</span>' : G ? '<span class="granelTag">A granel</span>' : '') + '</a>' + favBtn(p);
   h += '<div class="pbody"><a href="' + href + '"><h3>' + esc(nm(p.name)) + '</h3></a>';
   if (p.cat === 'medicamentos') h += '<p class="vet">' + ic('shield') + 'Consulte o veterinário</p>';
   const np = only ? nParc(pr) : 1;
@@ -2218,6 +2287,7 @@ function renderAgain() {
 $('again').addEventListener('click', e => { const b = e.target.closest('[data-again]'); if (!b) return; const [id, vi, q] = b.dataset.again.split(':'); const p = prodById(id); if (p) addToCart(p, +vi, +q || 1); });
 function renderHome() {
   renderAgain();
+  renderFavs();
   renderHello();
   renderStoreCard();
   startRail();
@@ -2255,8 +2325,8 @@ function renderProd(id) {
 }
 function renderGrid() {
   const list = visibleProducts();
-  const c = (ui.cat === 'all' || ui.cat === 'bf' || ui.cat === 'granel') ? null : catOf(ui.cat);
-  $('shopTitle').textContent = ui.cat === 'granel' ? 'Ração a granel' : ui.cat === 'bf' ? 'Ofertas Black Friday' : c ? c.nome : ui.q ? 'Resultado da busca' : ui.pet === 'cao' ? 'Para cães' : ui.pet === 'gato' ? 'Para gatos' : ui.pet === 'passaros' ? 'Para pássaros' : ui.pet === 'peixes' ? 'Para peixes' : 'Todos os produtos';
+  const c = (ui.cat === 'all' || ui.cat === 'bf' || ui.cat === 'granel' || ui.cat === 'fav') ? null : catOf(ui.cat);
+  $('shopTitle').textContent = ui.cat === 'fav' ? 'Seus favoritos' : ui.cat === 'granel' ? 'Ração a granel' : ui.cat === 'bf' ? 'Ofertas Black Friday' : c ? c.nome : ui.q ? 'Resultado da busca' : ui.pet === 'cao' ? 'Para cães' : ui.pet === 'gato' ? 'Para gatos' : ui.pet === 'passaros' ? 'Para pássaros' : ui.pet === 'peixes' ? 'Para peixes' : 'Todos os produtos';
   $('resultCount').textContent = list.length + (list.length === 1 ? ' produto' : ' produtos');
   $('vetNotice').hidden = ui.cat !== 'medicamentos';
   const isBrand = brandQ && norm(ui.q) === norm(brandQ);
@@ -2427,8 +2497,165 @@ const FX = (() => {
     });
     vt.finished.finally(() => { const np = document.querySelector('#prodDetail .pimg'); if (np) np.style.viewTransitionName = ''; });
   });
-  return {ok, stagger, roll, fly, party, flash, work};
+  /* ---------- micro-animações (2026-12) ---------- */
+  const fine = matchMedia('(hover:hover) and (pointer:fine)');
+  /* 1. interruptor que estica: a bolinha alonga no meio do caminho */
+  document.addEventListener('change', e => {
+    const i = e.target; if (!ok() || !i.matches || !i.matches('label.chk>input[type=checkbox],.hday>input[type=checkbox]')) return;
+    try { i.animate(i.checked ? [{width:'1.1rem'}, {width:'1.75rem', offset:.45}, {width:'1.1rem'}] : [{width:'1.1rem', marginLeft:0}, {width:'1.75rem', marginLeft:'-.65rem', offset:.45}, {width:'1.1rem', marginLeft:0}],
+      {duration:320, easing:'ease-out', pseudoElement:'::before'}); } catch {}
+  });
+  /* 2. segurar para confirmar: ações perigosas pedem o dedo/clique segurado (~1 s) em vez de um clique.
+     Teclado e "reduzir movimento" continuam com a pergunta de sempre. */
+  const HOLD = '#prodTable [data-act=del],[data-clear],#clearOrders,#resetBtn,[data-hold]';
+  let pass = 0;
+  const conf0 = window.confirm.bind(window);
+  window.confirm = m => { if (pass > 0) { pass--; return true; } return conf0(m); };
+  function tip(el, txt) {
+    document.querySelectorAll('.holdtip').forEach(x => x.remove());
+    const r = el.getBoundingClientRect(), d = document.createElement('div'); d.className = 'holdtip'; d.textContent = txt; d.setAttribute('role', 'status');
+    document.body.appendChild(d);
+    const w = d.offsetWidth; d.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px'; d.style.top = (r.top - d.offsetHeight - 9) + 'px';
+    d.animate([{opacity:0, transform:'translateY(6px) scale(.9)'}, {opacity:1, transform:'none'}], {duration:220, easing:'cubic-bezier(.2,.9,.3,1.2)'});
+    setTimeout(() => d.animate([{opacity:1}, {opacity:0}], {duration:250}).onfinish = () => d.remove(), 1700);
+  }
+  const holdTxt = b => b.dataset.holdtip || (/esvaziar/i.test(b.textContent) ? 'Segure para esvaziar' : 'Segure para apagar');
+  document.addEventListener('pointerdown', e => {
+    document.querySelectorAll('.holdtip').forEach(x => x.remove());
+    const b = e.target.closest && e.target.closest(HOLD); if (!b || !ok() || e.button || b.disabled) return;
+    b.classList.add('holdbtn');
+    const f = b.querySelector(':scope>.holdfill') || b.appendChild(Object.assign(document.createElement('span'), {className:'holdfill'}));
+    const an = f.animate([{transform:'scaleX(0)'}, {transform:'scaleX(1)'}], {duration:900, easing:'cubic-bezier(.4,0,.6,1)', fill:'forwards'});
+    const stop = () => { for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.removeEventListener(ev, stop); if (an.playState === 'running') an.playbackRate = -4; };
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, stop);
+    an.onfinish = () => {
+      if (an.playbackRate < 0) { f.remove(); return; }
+      stop(); b.__held = Date.now(); navigator.vibrate?.(18);
+      b.animate([{transform:'scale(1)'}, {transform:'scale(1.08)'}, {transform:'scale(1)'}], {duration:260, easing:'ease-out'});
+      setTimeout(() => f.remove(), 200);
+      pass = 1; b.__go = true; try { b.click(); } finally { pass = 0; b.__go = false; }
+    };
+  }, true);
+  document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.holdbtn')) e.preventDefault(); }, true);
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest(HOLD); if (!b || !ok()) return;
+    if (b.__go) return;                                 // o clique que nós mesmos disparamos ao completar
+    if (e.detail === 0) return;                         // teclado: segue com a pergunta normal
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (Date.now() - (b.__held || 0) < 2500) { b.__held = 0; return; } // o "soltar" depois de segurar
+    b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); tip(b, holdTxt(b));
+  }, true);
+  /* 3. botão ímã: no computador, os botões principais "puxam" o cursor quando ele chega perto */
+  const MAG = '#cartTop,button[data-go],#confirmBtn,#coNext,#fab,#prodDetail .padd [data-add]';
+  let mx = -1, my = -1, magRaf = 0; const pulled = new Set();
+  function magnet() {
+    magRaf = 0;
+    for (const el of pulled) if (!el.isConnected) pulled.delete(el);
+    for (const el of document.querySelectorAll(MAG)) {
+      if (el.disabled || !el.offsetParent) continue;
+      const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, dx = mx - cx, dy = my - cy;
+      const reach = Math.max(r.width, r.height) / 2 + 46, d = Math.hypot(dx, dy);
+      if (d < reach && ok()) { const k = (1 - d / reach) * .35, lim = 9; el.style.translate = Math.max(-lim, Math.min(lim, dx * k)).toFixed(1) + 'px ' + Math.max(-lim, Math.min(lim, dy * k)).toFixed(1) + 'px'; pulled.add(el); }
+      else if (pulled.has(el)) { el.style.translate = ''; pulled.delete(el); }
+    }
+  }
+  document.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || !fine.matches) return; mx = e.clientX; my = e.clientY; if (!magRaf) magRaf = requestAnimationFrame(magnet); }, {passive:true});
+  document.addEventListener('scroll', () => { for (const el of pulled) el.style.translate = ''; pulled.clear(); }, {passive:true, capture:true});
+  /* 4. menu que desliza: o destaque escorrega (e estica) do item antigo até o novo */
+  function slideNav(nav, item, isOn) {
+    if (!nav) return;
+    const items = () => [...nav.querySelectorAll(item)];
+    let prevI = items().findIndex(isOn);
+    new MutationObserver(() => {
+      const list = items(), i = list.findIndex(isOn); if (i === prevI) return;
+      const was = prevI; prevI = i;
+      const now = list[i], old = list[was];
+      if (i < 0 || was < 0 || !old || !ok() || !nav.offsetParent) return;
+      const nr = nav.getBoundingClientRect(), a = old.getBoundingClientRect(), b = now.getBoundingClientRect();
+      if (!a.width || !b.width) return;
+      const cs = getComputedStyle(now), bg = cs.backgroundColor;
+      if (!bg || bg === 'rgba(0, 0, 0, 0)') return;
+      const pos = r => ({left:r.left - nr.left - nav.clientLeft + nav.scrollLeft, top:r.top - nr.top - nav.clientTop + nav.scrollTop, width:r.width, height:r.height});
+      const A = pos(a), B = pos(b), M = {left:Math.min(A.left, B.left), top:Math.min(A.top, B.top)};
+      M.width = Math.max(A.left + A.width, B.left + B.width) - M.left; M.height = Math.max(A.top + A.height, B.top + B.height) - M.top;
+      const px = o => ({left:o.left + 'px', top:o.top + 'px', width:o.width + 'px', height:o.height + 'px'});
+      nav.querySelectorAll(':scope>.navpill').forEach(x => x.remove());
+      const pill = document.createElement('div'); pill.className = 'navpill';
+      Object.assign(pill.style, px(B), {background:bg, borderRadius:cs.borderRadius, boxShadow:cs.boxShadow});
+      if (getComputedStyle(nav).position === 'static') nav.style.position = 'relative';
+      nav.prepend(pill); now.classList.add('slidto');
+      const an = pill.animate([px(A), {...px(M), offset:.45}, px(B)], {duration:420, easing:'cubic-bezier(.3,.7,.3,1)'});
+      const end = () => { pill.remove(); for (const x of nav.querySelectorAll('.slidto')) x.classList.remove('slidto'); };
+      an.onfinish = an.oncancel = end;
+    }).observe(nav, {subtree:true, childList:true, attributes:true, attributeFilter:['class', 'aria-pressed', 'aria-current']});
+  }
+  /* 5. fotos: aparecem suaves quando terminam de carregar */
+  document.documentElement.classList.add('imgfx');
+  const markLd = img => img.classList.add('ld');
+  document.addEventListener('load', e => { if (e.target.tagName === 'IMG') markLd(e.target); }, true);
+  document.addEventListener('error', e => { if (e.target.tagName === 'IMG') markLd(e.target); }, true);
+  new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.querySelectorAll) for (const img of n.tagName === 'IMG' ? [n] : n.querySelectorAll('.pimg img')) if (img.complete) markLd(img); })
+    .observe(document.body, {childList:true, subtree:true});
+  /* 6. botão que vira barra de progresso: enche enquanto salva e termina em "Pronto" */
+  function prog(btn) {
+    if (!btn) return () => Promise.resolve();
+    const html = btn.innerHTML; let p = 0;
+    btn.classList.add('prog'); btn.style.setProperty('--p', '0%');
+    const iv = setInterval(() => { p += (92 - p) * .12; btn.style.setProperty('--p', p.toFixed(1) + '%'); }, 120);
+    requestAnimationFrame(() => btn.style.setProperty('--p', '18%'));
+    return good => new Promise(res => {
+      clearInterval(iv);
+      if (!good) { btn.classList.remove('prog'); btn.style.removeProperty('--p'); if (ok()) { btn.classList.remove('shake'); void btn.offsetWidth; btn.classList.add('shake'); } return res(); }
+      btn.style.setProperty('--p', '100%');
+      setTimeout(() => {
+        btn.style.minWidth = btn.offsetWidth + 'px'; btn.classList.add('ready'); btn.innerHTML = '<span class="pronto">' + ic('ok') + ' Pronto</span>';
+        setTimeout(res, 650);
+        setTimeout(() => { btn.classList.remove('prog', 'ready'); btn.style.removeProperty('--p'); btn.style.minWidth = ''; btn.innerHTML = html; }, 1500);
+      }, ok() ? 280 : 0);
+    });
+  }
+  /* 9. progresso que acompanha: linha amarela no topo mostra quanto da página já foi rolado */
+  const sbar = document.body.appendChild(Object.assign(document.createElement('div'), {id:'scrollbar'})); sbar.setAttribute('aria-hidden', 'true');
+  let sRaf = 0;
+  const sUpd = () => { sRaf = 0; const max = document.documentElement.scrollHeight - innerHeight, show = ['cat', 'prod', 'my'].includes(page) && max > 600;
+    sbar.classList.toggle('on', show); if (show) sbar.style.transform = 'scaleX(' + Math.min(1, Math.max(0, scrollY / max)).toFixed(4) + ')'; };
+  addEventListener('scroll', () => { if (!sRaf) sRaf = requestAnimationFrame(sUpd); }, {passive:true});
+  addEventListener('hashchange', () => setTimeout(sUpd, 60));
+  return {ok, stagger, roll, fly, party, flash, work, prog, slideNav};
 })();
+
+FX.slideNav($('bottomNav'), 'a', a => a.classList.contains('on'));
+FX.slideNav($('pets'), 'button', b => b.getAttribute('aria-pressed') === 'true');
+FX.slideNav(document.querySelector('.asnav'), 'button', b => b.hasAttribute('aria-current'));
+
+/* ===== FAVORITOS (ficam só neste aparelho) — o coração enche como líquido ===== */
+let favs = store.get('favs', []);
+const isFav = id => favs.includes(id);
+const favList = () => favs.map(prodById).filter(p => p && p.active && p.vars.length);
+function favBtn(p) {
+  const on = isFav(p.id);
+  return '<button type="button" class="fav" data-fav="' + p.id + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Tirar dos favoritos' : 'Guardar nos favoritos') + '" title="' + (on ? 'Tirar dos favoritos' : 'Guardar nos favoritos') + '">' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><g clip-path="url(#hrtClip)"><g class="lv"><path class="liq" d="M-12 9q3-2.2 6 0t6 0t6 0t6 0t6 0t6 0t6 0V30H-12z"/></g></g><path class="hl" d="' + ICONS.heart.split('d="')[1].split('"')[0] + '"/></svg></button>';
+}
+function renderFavs() {
+  const list = favList();
+  $('favSec').hidden = !list.length;
+  $('favRail').innerHTML = list.slice(0, 8).map(miniCardHTML).join('');
+  FX.stagger($('favRail'));
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-fav]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const id = b.dataset.fav, on = !isFav(id);
+  favs = on ? [id, ...favs.filter(x => x !== id)] : favs.filter(x => x !== id); store.set('favs', favs.slice(0, 200));
+  for (const x of document.querySelectorAll('[data-fav="' + id + '"]')) {
+    x.setAttribute('aria-pressed', on); x.title = x.ariaLabel = on ? 'Tirar dos favoritos' : 'Guardar nos favoritos';
+    x.classList.remove('filling', 'drain'); void x.offsetWidth; x.classList.add(on ? 'filling' : 'drain');
+    setTimeout(() => x.classList.remove('filling', 'drain'), 1400);
+  }
+  feedback(on ? 'Guardado nos seus favoritos.' : 'Tirado dos favoritos.'); sound(on ? 'add' : 'remove');
+  setTimeout(() => { if (page === 'home') renderFavs(); else if (page === 'cat') { renderCats(); if (ui.cat === 'fav') renderGrid(); } }, FX.ok() ? 1000 : 0);
+}, true);
 
 /* ===== CARRINHO ===== */
 let lastAdded = '', wasFree = null, prevTot = null;

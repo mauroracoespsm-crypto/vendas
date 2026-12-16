@@ -224,4 +224,131 @@ button.big:active:not(:disabled),button.primary.big:active:not(:disabled){transf
     if (lastPage) stagger(byId(lastPage), '.card, .metric, .row');
     wrap('afterClose', function (o, a) { const r = o.apply(this, a); setTimeout(() => party(null, D.querySelector('dialog[open]') || D.body), 80); return r; });
   }
+  /* =================== MICRO-ANIMAÇÕES (2026-12) =================== */
+  const css2 = D.createElement('style'); css2.id = 'mauroAnimCss2';
+  css2.textContent = `
+/* 1. interruptor que estica */
+label.chk>input[type=checkbox]:not(#closeCash),label.check>input[type=checkbox]:not(#closeCash){-webkit-appearance:none;appearance:none;flex:none;position:relative;display:inline-block;width:2.6rem;height:1.5rem;margin:0 .6rem 0 0;padding:0;border:0;border-radius:1rem;background:#cfd5e6;cursor:pointer;transition:background-color .25s;vertical-align:middle}
+label.chk>input[type=checkbox]:not(#closeCash)::before,label.check>input[type=checkbox]:not(#closeCash)::before{content:"";position:absolute;top:.2rem;left:.2rem;width:1.1rem;height:1.1rem;border-radius:1rem;background:#fff;box-shadow:0 1px 3px rgba(10,16,64,.3);transition:left .3s cubic-bezier(.5,1.6,.4,.8)}
+label.chk>input[type=checkbox]:not(#closeCash):checked,label.check>input[type=checkbox]:not(#closeCash):checked{background:#172187}
+label.chk>input[type=checkbox]:not(#closeCash):checked::before,label.check>input[type=checkbox]:not(#closeCash):checked::before{left:1.3rem}
+label.chk>input[type=checkbox]:focus-visible,label.check>input[type=checkbox]:focus-visible{outline:3px solid #5872de;outline-offset:2px}
+label.chk>input[type=checkbox]:disabled,label.check>input[type=checkbox]:disabled{opacity:.5;cursor:default}
+/* 2. segurar para confirmar */
+.mholdbtn{position:relative;overflow:hidden;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.mholdbtn>.mholdfill{position:absolute;inset:0;background:rgba(164,38,53,.22);transform-origin:left center;transform:scaleX(0);pointer-events:none;border-radius:inherit}
+.mholdtip{position:fixed;z-index:10000;pointer-events:none;padding:.42rem .7rem;border-radius:.6rem;background:#1b2354;color:#fff;font:650 .8rem system-ui,sans-serif;white-space:nowrap;box-shadow:0 6px 18px rgba(10,16,64,.3)}
+.mholdtip::after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:#1b2354}
+button.mshake{animation:mshake .4s ease}
+@keyframes mshake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+/* 3. ímã */
+#finBtn,#submitBtn{transition:background-color .15s,color .15s,border-color .15s,filter .15s,box-shadow .15s,transform .45s cubic-bezier(.34,1.9,.5,1),translate .22s ease-out}
+/* 4. destaque do menu que desliza */
+.mpill{position:absolute;z-index:0;pointer-events:none}
+.asnav button,nav button[data-page],.ovper button{position:relative;z-index:1}
+.mslidto{background:transparent!important;box-shadow:none!important;border-color:transparent!important}
+.mslidto::before,.mslidto::after{opacity:0!important}
+.mslidto svg.i{background:transparent!important;box-shadow:none!important}
+/* 8. busca que abre suave */
+.scan input{transition:box-shadow .3s,border-color .3s,padding .3s}
+.scan svg.i{transition:color .2s,transform .3s}
+.scan:focus-within svg.i{color:#172187;transform:translateY(-50%) scale(1.15)}
+.scan:focus-within input{box-shadow:0 0 0 4px rgba(241,204,49,.45),0 8px 22px rgba(10,16,64,.14)}
+@media (prefers-reduced-motion:reduce){.scan input,.scan svg.i,label.chk>input,label.check>input,label.chk>input::before,label.check>input::before{transition:none!important}}
+`;
+  D.head.appendChild(css2);
+
+  /* 1. a bolinha do interruptor estica no meio do caminho */
+  D.addEventListener('change', e => {
+    const i = e.target; if (calm() || !i.matches || !i.matches('label.chk>input[type=checkbox]:not(#closeCash),label.check>input[type=checkbox]:not(#closeCash)')) return;
+    try { i.animate(i.checked ? [{width:'1.1rem'}, {width:'1.75rem', offset:.45}, {width:'1.1rem'}] : [{width:'1.1rem', marginLeft:0}, {width:'1.75rem', marginLeft:'-.65rem', offset:.45}, {width:'1.1rem', marginLeft:0}],
+      {duration:320, easing:'ease-out', pseudoElement:'::before'}); } catch (err) {}
+  });
+
+  /* 2. segurar para confirmar: botões vermelhos (excluir, cancelar, remover) pedem o botão segurado ~1 s.
+     Teclado e "reduzir movimento" continuam com a pergunta de sempre. */
+  const HOLD = 'button.danger,#clrBtn';
+  let pass = 0;
+  const conf0 = W.confirm.bind(W);
+  W.confirm = m => { if (pass > 0) { pass--; return true; } return conf0(m); };
+  const holdTip = (el, txt) => {
+    D.querySelectorAll('.mholdtip').forEach(x => x.remove());
+    const r = el.getBoundingClientRect(), d = D.createElement('div'); d.className = 'mholdtip'; d.textContent = txt; d.setAttribute('role', 'status'); D.body.appendChild(d);
+    const w = d.offsetWidth; d.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px'; d.style.top = Math.max(4, r.top - d.offsetHeight - 9) + 'px';
+    d.animate([{opacity:0, transform:'translateY(6px) scale(.9)'}, {opacity:1, transform:'none'}], {duration:220, easing:'cubic-bezier(.2,.9,.3,1.2)'});
+    setTimeout(() => { d.animate([{opacity:1}, {opacity:0}], {duration:250}).onfinish = () => d.remove(); }, 1700);
+  };
+  const holdTxt = b => /limpar/i.test(b.textContent) || b.id === 'clrBtn' ? 'Segure para limpar' : /cancelar/i.test(b.textContent) ? 'Segure para cancelar' : /encerrar/i.test(b.textContent) ? 'Segure para encerrar' : /remover/i.test(b.textContent) ? 'Segure para remover' : 'Segure para apagar';
+  D.addEventListener('pointerdown', e => {
+    D.querySelectorAll('.mholdtip').forEach(x => x.remove());
+    const b = e.target.closest && e.target.closest(HOLD); if (!b || calm() || e.button || b.disabled) return;
+    b.classList.add('mholdbtn');
+    const f = b.querySelector(':scope>.mholdfill') || b.appendChild(Object.assign(D.createElement('span'), {className:'mholdfill'}));
+    const an = f.animate([{transform:'scaleX(0)'}, {transform:'scaleX(1)'}], {duration:900, easing:'cubic-bezier(.4,0,.6,1)', fill:'forwards'});
+    const stop = () => { for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.removeEventListener(ev, stop); if (an.playState === 'running') an.playbackRate = -4; };
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, stop);
+    an.onfinish = () => {
+      if (an.playbackRate < 0) { f.remove(); return; }
+      stop(); b.__held = Date.now(); if (navigator.vibrate) navigator.vibrate(18);
+      b.animate([{transform:'scale(1)'}, {transform:'scale(1.08)'}, {transform:'scale(1)'}], {duration:260, easing:'ease-out'});
+      setTimeout(() => f.remove(), 200);
+      pass = 1; b.__go = true; try { b.click(); } finally { pass = 0; b.__go = false; }
+    };
+  }, true);
+  D.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.mholdbtn')) e.preventDefault(); }, true);
+  D.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest(HOLD); if (!b || calm() || b.__go || e.detail === 0) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (Date.now() - (b.__held || 0) < 2500) { b.__held = 0; return; }
+    b.classList.remove('mshake'); void b.offsetWidth; b.classList.add('mshake'); holdTip(b, holdTxt(b));
+  }, true);
+
+  /* 3. botão ímã (só com mouse): Finalizar venda e Cadastrar entrega "puxam" o cursor */
+  const fine = W.matchMedia('(hover:hover) and (pointer:fine)');
+  const MAG = '#finBtn,#submitBtn';
+  let mx = 0, my = 0, mRaf = 0; const pulled = new Set();
+  const magnet = () => {
+    mRaf = 0;
+    for (const el of D.querySelectorAll(MAG)) {
+      if (el.disabled || !el.offsetParent) continue;
+      const r = el.getBoundingClientRect(), dx = mx - (r.left + r.width / 2), dy = my - (r.top + r.height / 2), reach = Math.max(r.width, r.height) / 2 + 46, d = Math.hypot(dx, dy);
+      if (d < reach && !calm()) { const k = (1 - d / reach) * .35, lim = 9; el.style.translate = Math.max(-lim, Math.min(lim, dx * k)).toFixed(1) + 'px ' + Math.max(-lim, Math.min(lim, dy * k)).toFixed(1) + 'px'; pulled.add(el); }
+      else if (pulled.has(el)) { el.style.translate = ''; pulled.delete(el); }
+    }
+  };
+  D.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || !fine.matches) return; mx = e.clientX; my = e.clientY; if (!mRaf) mRaf = requestAnimationFrame(magnet); }, {passive:true});
+  D.addEventListener('scroll', () => { for (const el of pulled) el.style.translate = ''; pulled.clear(); }, {passive:true, capture:true});
+
+  /* 4. o destaque do menu desliza (e estica) do item antigo até o novo, em vez de pular */
+  const NAVS = [['.asnav', 'button', b => b.hasAttribute('aria-current')], ['nav', 'button[data-page]', b => b.hasAttribute('aria-current')], ['.ovper', 'button', b => b.getAttribute('aria-pressed') === 'true']];
+  let before = null;
+  D.addEventListener('click', e => {
+    before = null; if (calm() || !e.target.closest) return;
+    for (const [cs, is, on] of NAVS) {
+      const it = e.target.closest(cs + ' ' + is); if (!it) continue;
+      const nav = it.closest(cs), old = [...nav.querySelectorAll(is)].find(on);
+      if (old && old !== it) before = {cs, is, on, rect:old.getBoundingClientRect()};
+      return;
+    }
+  }, true);
+  W.addEventListener('click', () => {
+    const b = before; before = null; if (!b) return;
+    const nav = D.querySelector(b.cs + ':not([hidden])'), now = nav && [...nav.querySelectorAll(b.is)].find(b.on);
+    if (!now || !nav.offsetParent) return;
+    const nr = nav.getBoundingClientRect(), A0 = b.rect, B0 = now.getBoundingClientRect();
+    if (!A0.width || !B0.width || (Math.abs(A0.left - B0.left) < 1 && Math.abs(A0.top - B0.top) < 1)) return;
+    const cs = getComputedStyle(now), bg = cs.backgroundColor;
+    if (!bg || bg === 'rgba(0, 0, 0, 0)') return;
+    const pos = r => ({left:r.left - nr.left - nav.clientLeft + nav.scrollLeft, top:r.top - nr.top - nav.clientTop + nav.scrollTop, width:r.width, height:r.height});
+    const A = pos(A0), B = pos(B0), M = {left:Math.min(A.left, B.left), top:Math.min(A.top, B.top)};
+    M.width = Math.max(A.left + A.width, B.left + B.width) - M.left; M.height = Math.max(A.top + A.height, B.top + B.height) - M.top;
+    const px = o => ({left:o.left + 'px', top:o.top + 'px', width:o.width + 'px', height:o.height + 'px'});
+    nav.querySelectorAll(':scope>.mpill').forEach(x => x.remove());
+    const pill = D.createElement('div'); pill.className = 'mpill';
+    Object.assign(pill.style, px(B), {background:bg, borderRadius:cs.borderRadius, boxShadow:cs.boxShadow});
+    if (getComputedStyle(nav).position === 'static') nav.style.position = 'relative';
+    nav.prepend(pill); now.classList.add('mslidto');
+    const an = pill.animate([px(A), Object.assign(px(M), {offset:.45}), px(B)], {duration:420, easing:'cubic-bezier(.3,.7,.3,1)'});
+    an.onfinish = an.oncancel = () => { pill.remove(); nav.querySelectorAll('.mslidto').forEach(x => x.classList.remove('mslidto')); };
+  });
 })();

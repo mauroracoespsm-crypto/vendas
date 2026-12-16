@@ -417,10 +417,11 @@ rep("$('prodForm').addEventListener('submit', e => {", "$('prodForm').addEventLi
 rep("""  if (editing) { if (sig(editing.vars) !== sig(vars)) cart = cart.filter(c => c.pid !== editing.id); Object.assign(editing, data); }
   else products.unshift({id:uid(), ...data});
   if (!store.set('products', products)) return;""", """  const target = editing ? {...editing, ...data} : {id:uid(), ...data};
-  const sbtn = $('prodForm').querySelector('button[type=submit]'); sbtn.disabled = true;
+  const sbtn = $('prodForm').querySelector('button[type=submit]'); sbtn.disabled = true; const pdone = FX.prog(sbtn);
   try { target.img = await uploadImg(target.img, target.id); await saveProduct(target); }
-  catch (err) { $('pErr').textContent = err.message; $('pErr').hidden = false; sound('error'); return; }
+  catch (err) { pdone(false); $('pErr').textContent = err.message; $('pErr').hidden = false; sound('error'); return; }
   finally { sbtn.disabled = false; }
+  await pdone(true);
   if (editing) { if (sig(editing.vars) !== sig(vars)) cart = cart.filter(c => c.pid !== editing.id); Object.assign(editing, target); }
   else products.unshift(target);""")
 
@@ -442,13 +443,14 @@ cut("$('orsTest').addEventListener('click', async () => {", "$('cfgForm').addEve
 rep("$('cfgForm').addEventListener('submit', e => {", "$('cfgForm').addEventListener('submit', async e => {")
 rep("""  if (storeText() !== oldEnd) { store.set('orsOrigin', null); store.set('dist', {}); }
   orsKey = k; store.set('orsKey', orsKey);
-  store.set('cfg', cfg); applyCfg(); fillCfg(); feedback('Configurações salvas.'); sound('add');""", """  try {
+  store.set('cfg', cfg); applyCfg(); fillCfg(); feedback('Configurações salvas.'); sound('add');""", """  const cdone = FX.prog(e.submitter || $('cfgForm').querySelector('button[type=submit]'));
+  try {
     const data = {...cfg}; delete data.orsKey;
     const {error} = await sb.from('settings').update({data, updated_at:new Date().toISOString()}).eq('id', 1);
     if (error) throw new Error('Não foi possível salvar as configurações no servidor.');
     if (k) { await rpc('set_ors_key', {p_key:k}); orsOn = true; }
-  } catch (err) { return feedback(err.message, true); }
-  applyCfg(); fillCfg(); feedback('Configurações salvas. Já valem para todos os clientes.'); sound('add');""")
+  } catch (err) { cdone(false); return feedback(err.message, true); }
+  cdone(true); applyCfg(); fillCfg(); feedback('Configurações salvas. Já valem para todos os clientes.'); sound('add');""")
 
 # backup: restaurar = mandar para o servidor
 cut("$('importFile').addEventListener('change', async e => {", "$('resetBtn').addEventListener('click'", """$('importFile').addEventListener('change', async e => {
