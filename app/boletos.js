@@ -335,7 +335,7 @@
 .nfh{display:flex;align-items:center;gap:.4rem;margin:1rem 0 .4rem;font-size:1rem;flex-wrap:wrap}
 .nfdups{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.5rem}
 .nfdups span{border:1px solid var(--line);border-radius:.65rem;padding:.45rem .6rem;display:flex;flex-direction:column}
-.nfdups small{color:var(--muted);font-size:.76rem}
+.nfdups small{color:var(--muted);font-size:.76rem}.nfdups .ja{background:#f1fbf5;border-color:#bfe5cf}.nfdups small.bolok{color:var(--green)}
 .nfacts{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem}
 .nfent select{width:100%;min-width:250px;max-width:360px}.nfent input{width:90px}.nfent td:first-child{max-width:300px}
 `;
@@ -823,21 +823,40 @@
     saveForn();
     return f;
   }
+  /* parcelas da nota x contas que já existem: as desta nota, ou um boleto lançado à mão antes
+     (mesmo fornecedor, mesmo valor, vencimento com até 5 dias de diferença). Assim nada é lançado duas vezes. */
+  const diasEntre = (a, b) => Math.abs((new Date(a + 'T12:00') - new Date(b + 'T12:00')) / 864e5);
+  function dupsDaNota(n) { const d = n.dados || {}; return d.dups && d.dups.length ? d.dups : [{n:'', venc:dayKey(new Date(n.emissao || Date.now())), valor:n.valor}]; }
+  function casarParcelas(n) {
+    const f = fornByCnpj(n.emit_cnpj), nomes = new Set([f && f.nome, nomeEmit(n), bonito(n.emit_nome)].filter(Boolean).map(norm));
+    const usadas = new Set();
+    const doForn = c => (f && c.fornId === f.id) || (c.forn && nomes.has(norm(c.forn))) || (!c.forn && !c.fornId);
+    return dupsDaNota(n).map(p => {
+      const ok = c => !usadas.has(c.id) && Math.abs(c.valor - p.valor) < .01;
+      let c = contas.find(c => ok(c) && c.nota && c.nota.chave === n.chave && diasEntre(c.venc, p.venc) <= 5)
+        || contas.find(c => ok(c) && !c.nota && doForn(c) && diasEntre(c.venc, p.venc) <= 5);
+      if (c) usadas.add(c.id);
+      return {p, conta:c || null, manual: !!(c && (!c.nota || c.nota.chave !== n.chave))};
+    });
+  }
   function lancarParcelas(n) {
-    const d = n.dados || {}, f = fornDaNota(n), ja = contasDaNota(n.chave);
+    const f = fornDaNota(n), casadas = casarParcelas(n), tot = casadas.length;
     const g = planos.find(x => x.id === 'com'), k = g && g.cats.find(x => /mercadoria/i.test(x.nome));
-    const dups = d.dups && d.dups.length ? d.dups : [{n:'', venc:dayKey(new Date(n.emissao || Date.now())), valor:n.valor}];
-    let novas = 0;
-    dups.forEach((p, i) => {
-      if (ja.some(c => c.venc === p.venc && Math.abs(c.valor - p.valor) < .01)) return;
-      contas.push({id:uid(), desc:(f.nome + ' · NF ' + numNota(n.numero) + (dups.length > 1 ? ' ' + (i + 1) + '/' + dups.length : '')).slice(0, 60), valor:Math.round(p.valor * 100) / 100, venc:p.venc,
+    const notaRef = {chave:n.chave, numero:n.numero, serie:n.serie, mes:mesNota(n)};
+    let novas = 0, ligadas = 0;
+    casadas.forEach(({p, conta, manual}, i) => {
+      if (conta) {   // já existe: só liga à nota (e ao fornecedor), sem criar outra
+        if (manual) { conta.nota = notaRef; conta.fornId = f.id; if (!conta.forn) conta.forn = f.nome; ligadas++; }
+        return;
+      }
+      contas.push({id:uid(), desc:(f.nome + ' · NF ' + numNota(n.numero) + (tot > 1 ? ' ' + (i + 1) + '/' + tot : '')).slice(0, 60), valor:Math.round(p.valor * 100) / 100, venc:p.venc,
         gid:g ? g.id : planos[0].id, cid:k ? k.id : '', forn:f.nome, fornId:f.id, obs:(p.n ? 'Parcela ' + p.n + ' da ' : '') + 'NF ' + numNota(n.numero), rec:null, criada:new Date().toISOString(),
-        nota:{chave:n.chave, numero:n.numero, serie:n.serie, mes:mesNota(n)}});
+        nota:notaRef});
       novas++;
     });
     saveFin(); sbRpc('nfe_marcar', {p_chave:n.chave, p_campo:'lancada', p_valor:true}).catch(() => {});
     n.lancada_em = new Date().toISOString();
-    return novas;
+    return {novas, ligadas};
   }
   /* produto do sistema para cada item da nota: memória do fornecedor (código dele) > código de barras > nome parecido */
   const apOpcoes = () => { const l = [];
@@ -904,10 +923,12 @@
         '<div class="nftab"><table class="tbl"><tr><th>Produto</th><th class="n">Qtd</th><th class="n">Custo un.</th><th class="n">Total</th></tr>' +
         itens.map(it => '<tr><td>' + esc(it.nome) + '<br><small class="muted">cód. ' + esc(it.cod) + (it.ean ? ' · ' + esc(it.ean) : '') + '</small></td><td class="n">' + nTxt(it.qtd, 3) + ' ' + esc(it.un) + '</td><td class="n">' + brl(it.custo) + '</td><td class="n">' + brl(it.vtot - it.desc) + '</td></tr>').join('') + '</table></div>' +
         '<h3 class="nfh">' + ic('file') + ' Pagamento' + (cs.length ? ' <span class="badge g">' + cs.length + ' conta' + (cs.length > 1 ? 's' : '') + ' lançada' + (cs.length > 1 ? 's' : '') + '</span>' : '') + '</h3>' +
-        (dups.length ? '<div class="nfdups">' + dups.map((p, i) => '<span><small>Parcela ' + (i + 1) + (p.n ? ' (' + esc(p.n) + ')' : '') + '</small><b>' + brl(p.valor) + '</b><small>vence ' + dBr(p.venc) + '</small></span>').join('') + '</div>'
+        (dups.length ? '<div class="nfdups">' + casarParcelas(n).map(({p, conta, manual}, i) => '<span' + (conta ? ' class="ja"' : '') + '><small>Parcela ' + (i + 1) + (p.n ? ' (' + esc(p.n) + ')' : '') + '</small><b>' + brl(p.valor) + '</b><small>vence ' + dBr(p.venc) + '</small>' +
+          (conta ? '<small class="bolok">' + ic('check') + (manual ? ' já lançada à mão (' + esc(conta.desc) + ')' : ' lançada') + '</small>' : '') + '</span>').join('') + '</div>'
           : '<p class="hint">A nota não traz parcelas (pagamento à vista ou combinado fora da nota). Ao lançar, vira uma conta de ' + brl(n.valor) + ' com vencimento na data da nota; ajuste depois se precisar.</p>') +
         (d.obs ? '<p class="hint"><b>Observação da nota:</b> ' + esc(d.obs) + '</p>' : '') +
-        '<p class="nfacts"><button type="button" class="primary" id="nfLanca"' + (cs.length ? ' disabled' : '') + '>' + ic('file') + (cs.length ? ' Contas já lançadas' : ' Lançar ' + (dups.length || 1) + (dups.length > 1 ? ' parcelas' : ' conta') + ' em Contas a pagar') + '</button>' +
+        (() => { const cz = casarParcelas(n), falta = cz.filter(x => !x.conta).length, man = cz.filter(x => x.manual).length, tudo = !falta && !man;
+          return '<p class="nfacts"><button type="button" class="primary" id="nfLanca"' + (tudo ? ' disabled' : '') + '>' + ic('file') + (tudo ? ' Contas já lançadas' : falta ? ' Lançar ' + falta + (falta > 1 ? ' parcelas' : (cz.length > 1 ? ' parcela' : ' conta')) + ' em Contas a pagar' + (man ? ' (e ligar ' + man + ' já lançada' + (man > 1 ? 's' : '') + ')' : '') : ' Ligar ' + man + (man > 1 ? ' contas já lançadas' : ' conta já lançada') + ' a esta nota') + '</button>'; })() +
         (cs.length ? '<button type="button" class="mini" id="nfVer">' + ic('file') + ' Ver nas Contas a pagar</button>' : '') +
         (ENTRADA_ON ? '<button type="button" class="accent" id="nfEnt">' + ic('box') + (n.entrada_em ? ' Dar entrada de novo' : ' Dar entrada no estoque') + '</button>' : '') + '</p>';
     }
@@ -915,7 +936,8 @@
     const body = document.getElementById('dlgBody'); paintIcons(body);
     const $b = id => document.getElementById(id);
     if ($b('nfLanca')) $b('nfLanca').addEventListener('click', () => {
-      const k = lancarParcelas(n); sound('ok'); feedback(k ? k + (k > 1 ? ' contas lançadas' : ' conta lançada') + ' em Contas a pagar.' : 'As contas desta nota já estavam lançadas.');
+      const r = lancarParcelas(n); sound('ok');
+      feedback([r.novas ? r.novas + (r.novas > 1 ? ' contas lançadas' : ' conta lançada') : '', r.ligadas ? r.ligadas + (r.ligadas > 1 ? ' boletos que já estavam lançados foram ligados' : ' boleto que já estava lançado foi ligado') + ' à nota (sem duplicar)' : ''].filter(Boolean).join(' e ') || 'As contas desta nota já estavam lançadas.');
       badgeNotas(); renderForn(); abrirNota(n);
     });
     if ($b('nfVer')) $b('nfVer').addEventListener('click', () => {
