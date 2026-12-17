@@ -68,6 +68,8 @@ nav a .dot[hidden] { display:none; }
 #entAviso { position:fixed; right:16px; bottom:calc(16px + env(safe-area-inset-bottom)); z-index:8; width:360px; max-width:calc(100vw - 32px);
   background:#fff8d6; color:#3d3200; border:1px solid #f1cc31; border-radius:14px; box-shadow:0 10px 30px rgba(10,16,80,.25); padding:14px 16px; font-size:14px; line-height:1.4; }
 #entAviso[hidden] { display:none; }
+/* celular/tablet em pé: o aviso fica acima do menu de baixo das Entregas, sem cobrir os botões */
+@media (max-width:999px) { #entAviso { left:12px; right:12px; width:auto; max-width:none; bottom:calc(92px + env(safe-area-inset-bottom)); } }
 #entAviso b { display:block; font-size:15px; margin-bottom:4px; color:#172187; }
 #entAviso .row, #nvp .ent .row { display:flex; gap:8px; margin-top:10px; }
 #entAviso button { border:0; border-radius:9px; padding:9px 13px; font:700 14px/1 inherit; font-family:inherit; cursor:pointer; background:#f3e7a6; color:#3d3200; }
@@ -98,7 +100,11 @@ main iframe.on { visibility:visible; }
 @media (max-width:640px) {
   #bar .logo { padding-right:6px; } #bar .logo img { height:24px; }
   nav a { padding:0 12px; } nav kbd, #net span { display:none; }
+  /* celular: o botão da nuvem não quebra nem fica cortado na borda */
+  #nv { padding:7px 9px; white-space:nowrap; } #nv span { display:none; } #nv::after { content:"Nuvem"; }
+  .right { gap:6px; } #net { display:none; }
 }
+@media (max-width:400px) { nav a { padding:0 9px; gap:6px; } }
 @media (hover:none) { nav kbd { display:none; } }
 @media print { #bar { display:none; } main { inset:0; } }
 </style>
@@ -143,7 +149,7 @@ main iframe.on { visibility:visible; }
          assim não "pisca" o visual antigo nem o menu pela metade */
       const calmo = noTrans(f);
       icones(f, tab);
-      const tema = tab === 'pdv' ? injectNuvem(f) : injectTema(f, 'entregas-tema.css?v=5');
+      const tema = tab === 'pdv' ? injectNuvem(f) : injectTema(f, 'entregas-tema.css?v=6');
       injectAnim(f);
       Promise.resolve(tema).then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))).then(() => {
         f.dataset.ok = '1'; if (f.classList.contains('on')) skel(false);
@@ -225,6 +231,7 @@ main iframe.on { visibility:visible; }
     const pr = injectTema(f, 'pdv-tema.css?v=6');
     try { const d = f.contentDocument; if (!d || f.contentWindow.__mauroBoletos) return pr; const sc = d.createElement('script'); sc.src = 'boletos.js?v=12'; sc.async = false; d.body.appendChild(sc); } catch (e) { console.warn(e); }
     try { const d = f.contentDocument; if (d && !f.contentWindow.__mauroProdutos) { const sc = d.createElement('script'); sc.src = 'produtos.js?v=2'; sc.async = false; d.body.appendChild(sc); } } catch (e) { console.warn(e); }
+    try { const d = f.contentDocument; if (d && !f.contentWindow.__mauroRevisao) { const sc = d.createElement('script'); sc.src = 'revisao.js?v=1'; sc.async = false; d.body.appendChild(sc); } } catch (e) { console.warn(e); }
     try { const d = f.contentDocument; if (!d || f.contentWindow.__mauroNuvem) return pr; const sc = d.createElement('script'); sc.src = 'pdv-nuvem.js?v=3'; sc.async = false; d.body.appendChild(sc); } catch (e) { console.warn(e); }
     return pr;
   }

@@ -1071,6 +1071,13 @@ button.shake{animation:shake .4s ease}
 #scrollbar.on{opacity:1}
 html.noanim .pimg img,html.noanim .search{transition:none}
 @media (prefers-reduced-motion:reduce){.pimg img{opacity:1;filter:none;transform:none}}
+/* ===== revisão 17/12/2026: menos repetição e nada cortado ===== */
+@media(max-width:640px){.addr{border-radius:22px}.addr b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25}}
+main{padding-bottom:1.5rem}
+@media(max-width:640px){main{padding-bottom:1rem}}
+.railwrap.fits .rarrow,.railwrap.ini .rarrow.l,.railwrap.fim .rarrow.r{display:none}
+.perks li:last-child:nth-child(odd){grid-column:1/-1}
+.catrail.fits{cursor:default}.catrail.fits .cattrack{margin-inline:auto}
 </style>
 </head>
 <body>
@@ -2183,9 +2190,12 @@ const RAILS = {catRail:{track:'catTrack', dir:1, pause:0, acc:0}};
 let railRun = null;
 const railHold = (id, ms) => { if (RAILS[id]) RAILS[id].pause = Date.now() + ms; };
 function startRail() {
-  const fill = (id, html) => { $(RAILS[id].track).innerHTML = html + '<span style="display:contents" aria-hidden="true">' + html.replace(/<a /g, '<a tabindex="-1" ') + '</span>'; };
+  /* quando todas as categorias cabem na tela, mostra cada uma uma vez só, parada (sem cópias repetidas) */
+  const fill = (id, html) => { const tr = $(RAILS[id].track), el = $(id); tr.innerHTML = html; const cabe = tr.scrollWidth <= el.clientWidth + 2;
+    el.classList.toggle('fits', cabe); el.parentElement.classList.toggle('fits', cabe); RAILS[id].fits = cabe;
+    if (!cabe) tr.innerHTML = html + '<span style="display:contents" aria-hidden="true">' + html.replace(/<a /g, '<a tabindex="-1" ') + '</span>'; };
   fill('catRail', catTiles()); renderPetGrid();
-  for (const id in RAILS) { const el = $(id); if (el.scrollLeft < 2) el.scrollLeft = id === 'petRail' ? $(RAILS[id].track).scrollWidth / 2 : 1; RAILS[id].acc = el.scrollLeft; }
+  for (const id in RAILS) { const el = $(id); if (RAILS[id].fits) { el.scrollLeft = 0; continue; } if (el.scrollLeft < 2) el.scrollLeft = id === 'petRail' ? $(RAILS[id].track).scrollWidth / 2 : 1; RAILS[id].acc = el.scrollLeft; }
   cancelAnimationFrame(railRun);
   if (!cfg.anim || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   let last = performance.now();
@@ -2193,6 +2203,7 @@ function startRail() {
     const dt = Math.min(64, now - last); last = now;
     for (const id in RAILS) {
       const r = RAILS[id], el = $(id), half = $(r.track).scrollWidth / 2;
+      if (r.fits) continue;
       if (page === 'home' && Date.now() > r.pause && half > 0) {
         r.acc += r.dir * dt * .028;
         if (r.acc >= half) r.acc -= half; else if (r.acc <= 0) r.acc += half;
@@ -2203,6 +2214,7 @@ function startRail() {
   };
   railRun = requestAnimationFrame(step);
 }
+let railRz = 0; addEventListener('resize', () => { clearTimeout(railRz); railRz = setTimeout(() => { if ($('catTrack').innerHTML) startRail(); }, 250); });
 for (const id in RAILS) {
   const rail = $(id), hold = ms => railHold(id, ms);
   rail.addEventListener('pointerenter', () => hold(1e9));
@@ -2229,7 +2241,6 @@ function renderStoreCard() {
   const week = '<div class="sc2"><span class="sl">' + ic('clock') + 'Horário de atendimento</span><ul class="hweek">' + [1, 2, 3, 4, 5, 6, 0].map(d => '<li' + (d === today ? ' class="hoje"' : '') + '><span>' + DIAS_FULL[d] + (d === today ? ' <em>hoje</em>' : '') + '</span><b>' + (cfg.horas[d].length ? turnosTxt(cfg.horas[d]) : 'Fechada') + '</b></li>').join('') + '</ul></div>';
   const perks = [
     ['moto', 'Entrega em ' + esc((cfg.cidade || 'sua cidade').split(/[-,]/)[0].trim()), cfg.gratis ? 'Grátis até ' + raioTxt() + ' acima de ' + brl(cfg.gratis) : 'Taxa de ' + brl(cfg.taxa || 0)],
-    ['bag', 'Saco de 10 kg ou mais', 'Entrega grátis até ' + raioTxt()],
     cfg.retirada !== false ? ['store', 'Retire na loja', 'Sem taxa de entrega'] : null,
     ['tag', 'Pix, cartão ou dinheiro', (cfg.parcMax || 0) > 1 && cfg.parcMin ? 'Até ' + cfg.parcMax + 'x acima de ' + brl(cfg.parcMin) : 'Na entrega ou na retirada']
   ].filter(Boolean);
@@ -2265,6 +2276,13 @@ for (const b of document.querySelectorAll('.rarrow')) {
     if (RAILS[el.id]) { railHold(el.id, 4000); railLoop(el); }
     el.scrollBy({left: dir * Math.max(160, el.clientWidth * .6), behavior: cfg.anim ? 'smooth' : 'auto'});
   });
+}
+/* setas das vitrines: some a que não tem para onde ir (a da esquerda não cobre o 1º cartão) */
+for (const b of document.querySelectorAll('.rarrow.l')) {
+  const el = $(b.dataset.rail); if (!el || RAILS[el.id]) continue;
+  const wrap = b.parentElement, r = b.parentElement.querySelector('.rarrow.r');
+  const upd = () => { wrap.classList.toggle('ini', el.scrollLeft < 8); wrap.classList.toggle('fim', el.scrollLeft + el.clientWidth >= el.scrollWidth - 8); };
+  el.addEventListener('scroll', upd, {passive:true}); addEventListener('resize', upd); new MutationObserver(upd).observe(el, {childList:true}); upd();
 }
 function renderHero(phone) {
   const ent = myOrders(phone).find(o => o.mode === 'entrega' && o.cust?.bairro);
