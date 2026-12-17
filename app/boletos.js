@@ -309,6 +309,22 @@
 .bolbtns{display:inline-flex;gap:.45rem;flex-wrap:wrap;justify-content:flex-end}
 #tab-fin .ovgrid.fin{grid-template-columns:minmax(0,1fr) 280px}
 #tab-fin .fcls{margin-top:.7rem}
+#tab-fin .ovgrid.fin.so{grid-template-columns:1fr}
+#tab-fin .fres{padding:1rem 1.1rem}
+#tab-fin .fsts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem}
+#tab-fin .fst{display:flex;flex-direction:column;align-items:flex-start;gap:.1rem;text-align:left;background:#f7f8ff;border:1px solid var(--line);border-radius:14px;padding:.6rem .8rem;color:var(--ink);min-width:0}
+#tab-fin button.fst:hover{border-color:var(--blue)}
+#tab-fin .fst small{font-size:.78rem;color:var(--muted);font-weight:650}
+#tab-fin .fst b{font-size:1.3rem;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--blue)}
+#tab-fin .fst em{font-style:normal;font-size:.76rem;color:var(--muted)}
+#tab-fin .fst.ok b,#tab-fin .fst .okt{color:var(--green)}#tab-fin .fst.ap b{color:#b86e00}#tab-fin .fst.bad{background:#fff1f2;border-color:#ffc9cf}#tab-fin .fst.bad b{color:var(--red)}
+#tab-fin .fbar{height:6px;border-radius:99px;background:#e6e8f5;margin-top:.7rem;overflow:hidden}#tab-fin .fbar i{display:block;height:100%;background:var(--green);border-radius:99px}
+#tab-fin .fchips{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.8rem}
+#tab-fin .fchip{display:inline-flex;align-items:center;gap:.4rem;border:1px solid var(--line);background:white;border-radius:99px;padding:.35rem .75rem .35rem .55rem;font-size:.86rem;color:var(--ink);font-weight:600}
+#tab-fin .fchip{text-align:left}#tab-fin .fchip svg{width:16px;height:16px;flex:none;color:var(--blue)}#tab-fin .fchip b{color:var(--blue);font-variant-numeric:tabular-nums}
+#tab-fin .fchip.on{background:var(--blue);border-color:var(--blue);color:white}#tab-fin .fchip.on b,#tab-fin .fchip.on svg{color:white}
+#tab-fin .fdesp{margin:.6rem 0 0}
+@media (max-width:820px){#tab-fin .fsts{grid-template-columns:repeat(2,minmax(0,1fr))}#tab-fin .fst b{font-size:1.1rem}}
 #tab-fin .fdia{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.8rem .2rem .35rem;border-bottom:1.5px solid var(--line)}
 #tab-fin .fdia b{font-size:.98rem}#tab-fin .fdia em{margin-left:auto;font-style:normal;color:var(--muted);font-size:.85rem;font-weight:650}
 #tab-fin .fdia.r b{color:var(--red)}#tab-fin .fdia.ok b{color:var(--green)}
@@ -419,10 +435,13 @@
      Usa as mesmas contas e na mesma ordem que o PDV filtrou; os botões têm os mesmos data-* do pdv.html. */
   const diaTxt = v => { const t = new Date(v + 'T12:00').toLocaleDateString('pt-BR', {weekday:'short', day:'2-digit', month:'2-digit'}).replace('.', ''); return t.charAt(0).toUpperCase() + t.slice(1); };
   const quandoTxt = v => { const d = diasPara(v); return d < 0 ? ['Vencida há ' + -d + (d === -1 ? ' dia' : ' dias'), 'r'] : d === 0 ? ['Vence hoje', 'r'] : d === 1 ? ['Vence amanhã', 'y'] : d <= 7 ? ['Em ' + d + ' dias', ''] : ['', '']; };
-  function listaContas(tab) {
-    const tb = tab.querySelector('table.tbl'); if (!tb) return;
-    const ids = [...tb.querySelectorAll('tr [data-fed]')].map(b => b.dataset.fed);
-    const l = ids.map(id => contas.find(c => c.id === id)).filter(Boolean);
+  function listaContas(tab, forcada) {
+    let tb = tab.querySelector('#tab-fin table.tbl');
+    if (forcada) {   // "Vencidas e hoje": o pdv.html não lista (aviso desligado), então montamos a lista aqui
+      if (!tb) { const vz = tab.querySelector('.ovgrid.fin .card p.empty'); if (!vz || !forcada.length) return; vz.outerHTML = '<table class="tbl"></table>'; tb = tab.querySelector('#tab-fin table.tbl'); }
+    }
+    if (!tb) return;
+    const l = forcada || [...tb.querySelectorAll('tr [data-fed]')].map(b => contas.find(c => c.id === b.dataset.fed)).filter(Boolean);
     const linha = c => {
       const f = c.fornId && fornById(c.fornId), quem = f ? f.nome : c.forn || '';
       const tit = quem || c.desc, sub = [];
@@ -453,6 +472,40 @@
     box.outerHTML = '<div class="fcls">' + h + '</div>';
   }
 
+  /* topo enxuto: totais uma vez só, categorias só as que têm conta, valores curtos */
+  const brlC = v => Math.abs(v) >= 10000 ? 'R$ ' + nTxt(v / 1000, 1) + ' mil' : brl(v);
+  function arrumaFin(tab, hoje) {
+    const inP = c => c.venc >= fFin.de && c.venc <= fFin.ate, per = contas.filter(inP);
+    const soma = l => l.reduce((a, c) => a + c.valor, 0);
+    const tot = soma(per), pg = per.filter(c => c.pago).reduce((a, c) => a + pagoVal(c), 0), ap = soma(per.filter(c => !c.pago));
+    const venc = contas.filter(c => !c.pago && c.venc <= hoje), vv = soma(venc);
+    const desp = per.filter(c => c.pago && contaDespesa(c)).reduce((a, c) => a + pagoVal(c), 0);
+    const pct = tot ? Math.round(pg / tot * 100) : 0;
+    const grid = tab.querySelector('.fgrid');
+    if (grid) {
+      const gs = planos.map(g => { const x = per.filter(c => c.gid === g.id); return {g, v:soma(x), n:x.length}; }).filter(x => x.n).sort((a, b) => b.v - a.v);
+      const st = (cls, rot, v, sub, at) => '<button type="button" class="fst ' + cls + '"' + at + ' title="' + brl(v) + '"><small>' + rot + '</small><b>' + brlC(v) + '</b>' + (sub ? '<em>' + sub + '</em>' : '') + '</button>';
+      const n = l => l.length + (l.length === 1 ? ' conta' : ' contas');
+      grid.outerHTML = '<div class="card fres">' +
+        '<div class="fsts">' +
+          st('', 'Total do período', tot, n(per), ' data-fst=""') +
+          st('ok', 'Já pago', pg, pct + '% do total', ' data-fst="pagas"') +
+          st('ap', 'Falta pagar', ap, n(per.filter(c => !c.pago)), ' data-fst="apagar"') +
+          (venc.length ? st('bad', 'Vencidas e hoje', vv, n(venc), ' data-fst="alerta"') : '<div class="fst"><small>Vencidas</small><b class="okt">Nenhuma</b><em>tudo em dia</em></div>') +
+        '</div>' +
+        '<div class="fbar"><i style="width:' + pct + '%"></i></div>' +
+        (gs.length ? '<div class="fchips">' + gs.map(x => '<button type="button" class="fchip' + (fFin.g === x.g.id ? ' on' : '') + '" data-fg="' + x.g.id + '" title="' + brl(x.v) + '">' + ic(x.g.icone || 'file') + '<span>' + esc(x.g.nome) + '</span><b>' + brlC(x.v) + '</b></button>').join('') + '</div>' : '') +
+        '<p class="hint fdesp">Despesas pagas que descontam do lucro: <b>' + brl(desp) + '</b> · o lucro líquido sai em Relatórios.</p>' +
+      '</div>';
+    }
+    const nb = tab.querySelector('.notice.bad'); if (nb) nb.remove();
+    const card = tab.querySelector('.ovgrid.fin > .card');
+    if (card) { const h = card.querySelector(':scope > p.hint'); if (h && /Total:/.test(h.textContent)) h.remove(); }
+    const lado = tab.querySelector('.ovgrid.fin > .card:nth-child(2)');
+    if (lado) { lado.remove(); tab.querySelector('.ovgrid.fin').classList.add('so'); }
+    const sg = tab.querySelector('.segs'); if (sg) { const b = sg.querySelector('[data-fst="alerta"]'); if (b) b.textContent = 'Vencidas e hoje' + (venc.length ? ' (' + venc.length + ')' : ''); }
+  }
+
   /* ================= tela Contas a pagar: botão "Ler boleto" e código nas linhas ================= */
   const origFin = renderFin;
   renderFin = function () {
@@ -462,7 +515,10 @@
       const box = document.createElement('span'); box.className = 'bolbtns';
       nova.replaceWith(box); box.innerHTML = '<button type="button" class="primary" id="fBol">' + ic('barcode') + ' Ler boleto</button>'; box.appendChild(nova);
     }
-    listaContas(tab);
+    const hoje = dayKey(new Date());
+    const alerta = contas.filter(c => !c.pago && c.venc <= hoje && (!fFin.g || c.gid === fFin.g)).sort((a, b) => a.venc.localeCompare(b.venc));
+    listaContas(tab, fFin.st === 'alerta' ? alerta : null);
+    try { arrumaFin(tab, hoje); } catch (e) { console.warn('contas', e); }
     paintIcons(tab);
     return r;
   };
