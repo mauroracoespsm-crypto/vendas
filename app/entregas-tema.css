@@ -66,3 +66,10 @@ nav button[aria-current] svg.i.fino{color:var(--blue) !important}
 nav button{padding-top:.42rem !important;padding-bottom:.42rem !important;padding-left:.55rem !important}
 nav button svg.i.fino{margin:0 !important}
 }
+
+/* ===== revisão 17/12/2026: no celular o logo já aparece na barra do app; não repetir ===== */
+@media screen and (max-width:999px){
+header .brand{display:none !important}
+header{background:transparent !important;border-bottom:0 !important;box-shadow:none !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important}
+header .wrap{padding-block:0 !important;min-height:0 !important}
+}
