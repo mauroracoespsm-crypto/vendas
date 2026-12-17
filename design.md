@@ -74,7 +74,9 @@ Nomes que vêm do PDV em CAIXA ALTA são mostrados em formato normal (função `
 ## 4. Componentes-padrão
 
 - **Topo:** azul de vidro, logo no centro (celular), entrar à esquerda, carrinho à direita, busca grande embaixo, faixa amarela de 4 px na base.
-- **Cartão de produto:** foto (ou ícone + marca quando não há foto), coração de favorito no canto, nome, "a partir de" + preço, botão.
+- **Cartão de produto:** foto (ou, sem foto, selo redondo com as iniciais da marca numa das cores da identidade), coração de favorito no canto, nome, "a partir de" + preço, "ou 3x de…" quando dá para parcelar, botão azul-claro Ver opções.
+- **Tamanhos na página do produto:** um por linha com preço e preço por kg; o kg mais barato ganha o selo verde "mais econômico". Quando todos custam o mesmo (ex.: sabores de sachê), ficam em botões simples.
+- **Primeira tela no celular (compacta):** frase curta + endereço numa pílula fina, banner menor, categorias em quadrados de 104 px, para aparecer mais coisa sem rolar.
 - **Botão principal:** amarelo, largura total, ícone à esquerda. Um por tela.
 - **Botão secundário:** azul-claro (`#edf0ff`) com texto azul.
 - **Barra de baixo (celular):** vidro claro flutuante com 5 itens: Início, Produtos, Rações, Carrinho (com total), Pedidos.

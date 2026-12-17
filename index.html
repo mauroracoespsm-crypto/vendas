@@ -1052,6 +1052,33 @@ main{padding-bottom:1.5rem}
 .railwrap.fits .rarrow,.railwrap.ini .rarrow.l,.railwrap.fim .rarrow.r{display:none}
 .perks li:last-child:nth-child(odd){grid-column:1/-1}
 .catrail.fits{cursor:default}.catrail.fits .cattrack{margin-inline:auto}
+@media(max-width:640px){
+  #homePage .hero{padding:.75rem 1rem .95rem;border-radius:0 0 22px 22px;margin-bottom:.8rem}
+  #heroHi{display:none}
+  #homePage .hero h1{font-size:1.2rem;margin:0 0 .55rem}
+  .addr{padding:.4rem .8rem .4rem .4rem}.addr .pk{width:1.9rem;height:1.9rem}
+  .addr small{display:none}.addr b{font-size:.86rem}
+  .promo{padding:.8rem 1rem;border-radius:18px;margin-bottom:1rem}
+  .promo:not(.bf) small{display:none}.promo b{font-size:1.05rem}.promo .art{width:70px}
+  .promo .cta{margin-top:.35rem;padding:.3rem .75rem;font-size:.8rem}
+  .ctile{width:104px;height:104px}.ctile .cic{width:44px;height:44px}
+  .ctile .cic svg.i{width:24px;height:24px}.ctile b{font-size:.82rem}.ctile small{font-size:.66rem}
+  .hsec .top h2,.petpick h2{font-size:1.05rem}
+}
+.nph .mono{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:1.25rem;letter-spacing:-.03em;color:white;background:var(--mc,var(--blue));box-shadow:0 6px 14px rgba(23,33,135,.16)}
+.prod.mini .nph:has(.mono) b{font-size:.78rem;color:var(--muted)}
+.prod.mini .parc{font-size:.72rem;color:var(--muted);margin-top:-.2rem}
+@media(max-width:640px){.nph .mono{width:46px;height:46px;font-size:1.05rem}.prod.mini .pimg:has(.mono){height:110px}.pimg:has(.alsog,.granelTag,.bftag) .nph:has(.mono){margin-top:-1.3rem}}
+.vars.vlist{display:grid;grid-template-columns:1fr;gap:.45rem}
+.vars.vlist button{display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding:.75rem 1rem;font-size:1rem;text-align:left;border-radius:.8rem;border-style:solid;white-space:normal}
+#prodDetail .prod.full .vars.vlist button{padding:.75rem 1rem;font-size:1rem}
+.vars.vlist .vl{display:flex;align-items:center;flex-wrap:wrap;gap:.2rem .45rem;min-width:0}
+.vars.vlist .rt{display:grid;text-align:right;line-height:1.15;flex:none}
+.vars.vlist .rt b{color:var(--blue);font-variant-numeric:tabular-nums}.vars.vlist .rt s{font-size:.72rem;color:var(--muted)}
+.vars.vlist .rt small{font-size:.72rem;color:var(--muted);font-weight:600}
+.vars.vlist .ec{font-size:.68rem;background:#dff4e8;color:var(--green);border-radius:999px;padding:.05rem .45rem;font-weight:800;white-space:nowrap}
+.vars.vlist button.out .rt b{color:var(--muted)}
+.parcln{font-size:.85rem;color:var(--muted);margin-top:-.3rem}
 
 #bootMsg{display:none}
 body.booting>main,body.booting>footer{display:none}
@@ -1578,6 +1605,11 @@ const nm = s => { s = String(s ?? ''); if (/\p{Ll}/u.test(s)) return s;
     if (/^\p{L}{1,3}$/u.test(w) && !NM_WORD.has(l)) return w;
     return l.charAt(0).toLocaleUpperCase('pt-BR') + l.slice(1); }).join('').replace(/ - /g, ' – '); };
 const noPhoto = (p, icon) => { const b = brandOf(p); return '<span class="nph">' + ic(icon) + (b ? '<b>' + esc(b) + '</b>' : '') + '</span>'; };
+const MONO_C = ['#172187', '#14613d', '#1b6b80', '#9a4c00'];
+const monoPhoto = (p, icon) => { const b = brandOf(p); if (!b) return noPhoto(p, icon);
+  let h = 0; for (const ch of b.toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const ini = (b.replace(/[^\p{L}\d ]/gu, '').split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2) || b.slice(0, 2)).toUpperCase();
+  return '<span class="nph"><span class="mono" aria-hidden="true" style="--mc:' + MONO_C[h % MONO_C.length] + '">' + esc(ini) + '</span><b>' + esc(b) + '</b></span>'; };
 const brandOf = p => { const d = String(p.desc || ''); return d.includes('·') ? nm(d.split('·')[0].trim()) : ''; };
 const brl = n => (Number(n) || 0).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
 const money = s => { if (s === null || s === undefined) return NaN; s = String(s).trim().replace(/[R$\s]/g,''); if (!s) return NaN; if (s.includes(',')) s = s.replace(/\./g,'').replace(',', '.'); const n = Number(s); return isFinite(n) ? Math.round(n*100)/100 : NaN; };
@@ -2209,10 +2241,23 @@ function cardHTML(p, full = false) {
   h += '<div class="pimg c-' + c.id + '">' + (p.img ? '<img src="' + p.img + '" alt="' + esc(nm(p.name)) + '" loading="lazy" decoding="async">' : noPhoto(p, G ? 'scale' : c.ic)) + '<span class="pet">' + PETS[p.pet] + '</span>' + (full ? favBtn(p) : '') + (out ? '<span class="soldout">Esgotado</span>' : '') +
     (bf && inBf(p) ? '<span class="bftag">Black Friday</span>' : '') + (G ? '<span class="granelTag">A granel</span>' : bigBag(p, vi) && cfg.raio ? '<span class="freetag">Frete grátis até ' + raioTxt() + '</span>' : '') + '</div>';
   h += '<div class="pbody"><h3>' + esc(nm(p.name)) + '</h3>' + (p.desc ? '<p class="pdesc">' + esc(p.desc) + '</p>' : '');
+  let list = false;
   if (p.vars.length > 1) {
     const chip = (x, i) => '<button type="button" data-v="' + i + '" aria-pressed="' + (i === vi) + '"' + (x.granel ? ' class="gchip"' : available(p, i) <= 0 && !hasStock(x) ? ' class="out" title="Esgotado"' : '') + '>' + (x.granel ? ic('scale') + 'Comprar a granel' : esc(x.label)) + (bf && hasBf(x) ? ' %' : '') + '</button>';
     const sizes = p.vars.map((x, i) => [x, i]).filter(([x]) => !x.granel), gr = p.vars.map((x, i) => [x, i]).filter(([x]) => x.granel);
     const short = sizes.every(([x]) => String(x.label).length <= 6), maxLen = Math.max(...sizes.map(([x]) => String(x.label).length), 0), cols = Math.max(1, Math.min(sizes.length, short ? 4 : maxLen <= 12 ? 2 : 1));
+    const all = [...sizes, ...gr], difPrice = new Set(all.map(([, i]) => priceOf(p, i))).size > 1;
+    list = full && all.length <= 6 && (difPrice || gr.length > 0);
+    if (list) {
+      const perKg = ([x, i]) => x.granel ? priceOf(p, i) : kgOf(x.label) ? priceOf(p, i) / kgOf(x.label) : 0;
+      const kgs = all.map(perKg).filter(v => v > 0), best = kgs.length >= 2 ? Math.min(...kgs) : 0;
+      const bestOne = best && kgs.filter(v => Math.abs(v - best) < .005).length === 1;
+      const row = ([x, i]) => { const k = perKg([x, i]), pb = bf && hasBf(x);
+        return '<button type="button" data-v="' + i + '" aria-pressed="' + (i === vi) + '"' + (!x.granel && available(p, i) <= 0 && !hasStock(x) ? ' class="out" title="Esgotado"' : '') + '><span class="vl">' + (x.granel ? 'A granel' : esc(x.label)) +
+          (bestOne && Math.abs(k - best) < .005 ? '<span class="ec">mais econômico</span>' : '') + '</span><span class="rt">' + (pb ? '<s>' + brl(x.price) + '</s>' : '') + '<b>' + brl(priceOf(p, i)) + '</b><small>' +
+          (x.granel ? 'por kg' : k && kgOf(x.label) !== 1 ? brl(k) + '/kg' : '') + '</small></span></button>'; };
+      h += '<div class="vars vlist" role="group" aria-label="Tamanho">' + all.map(row).join('') + '</div>';
+    } else
     h += '<div class="vars vgrid" style="grid-template-columns:repeat(' + cols + ',minmax(0,1fr))" role="group" aria-label="Tamanho">' + sizes.map(([x, i]) => chip(x, i)).join('') + gr.map(([x, i]) => chip(x, i)).join('') + '</div>';
   }
   else if (vr.label && vr.label !== 'Único') h += '<div class="vars"><button type="button" aria-pressed="true" tabindex="-1">' + esc(vr.label) + '</button></div>';
@@ -2222,6 +2267,8 @@ function cardHTML(p, full = false) {
   const pct = promo ? Math.round((1 - vr.bf / vr.price) * 100) : 0;
   const pr = priceOf(p, vi), np = nParc(pr);
   const disc = promo ? '<span class="disc">−' + pct + '%</span>' : '';
+  if (list) h += (np > 1 ? '<p class="parcln">ou ' + np + 'x de ' + brl(parcVal(pr, np)) + ' sem juros no cartão</p>' : '') + (left ? '<div class="pfoot">' + left + '</div>' : '');
+  else
   h += '<div class="pfoot"><div class="pp">' + (promo ? '<span class="oldp">De ' + brl(vr.price) + '</span>' : '') +
     (np > 1 ? '<span class="parcbig"><small>' + np + 'x</small><strong class="price">' + brl(parcVal(pr, np)) + '</strong>' + disc + '</span><span class="avista">ou ' + brl(pr) + ' à vista</span>'
             : '<span><strong class="price">' + (promo ? 'Por ' : '') + brl(pr) + '</strong>' + disc + '</span>') + '</div>' + left + '</div>';
@@ -2236,14 +2283,14 @@ function miniCardHTML(p) {
   const pr = sizes.length ? Math.min(...sizes.map(([, i]) => priceOf(p, i))) : priceOf(p, p.vars.findIndex(x => x.granel));
   const promo = bf && inBf(p);
   let h = '<article class="prod mini" data-id="' + p.id + '">';
-  h += '<a class="pimg c-' + c.id + '" href="' + href + '" aria-label="' + esc(nm(p.name)) + '">' + (p.img ? '<img src="' + p.img + '" alt="' + esc(nm(p.name)) + '" loading="lazy" decoding="async">' : noPhoto(p, sizes.length ? c.ic : 'scale')) + '<span class="pet">' + PETS[p.pet] + '</span>' +
+  h += '<a class="pimg c-' + c.id + '" href="' + href + '" aria-label="' + esc(nm(p.name)) + '">' + (p.img ? '<img src="' + p.img + '" alt="' + esc(nm(p.name)) + '" loading="lazy" decoding="async">' : monoPhoto(p, sizes.length ? c.ic : 'scale')) + '<span class="pet">' + PETS[p.pet] + '</span>' +
     (out ? '<span class="soldout">Esgotado</span>' : '') + (promo ? '<span class="bftag">Black Friday</span>' : '') + (G && sizes.length ? '<span class="alsog">Também a granel</span>' : G ? '<span class="granelTag">A granel</span>' : '') + '</a>' + favBtn(p);
   h += '<div class="pbody"><a href="' + href + '"><h3>' + esc(nm(p.name)) + '</h3></a>';
   if (p.cat === 'medicamentos') h += '<p class="vet">' + ic('shield') + 'Consulte o veterinário</p>';
   const np = only ? nParc(pr) : 1;
   h += '<div class="pfoot"><div class="pp">' + (only ? '' : '<span class="from">' + (sizes.length ? 'a partir de' : 'a granel') + '</span>') +
     (np > 1 ? '<span class="parcbig"><small>' + np + 'x</small><strong class="price">' + brl(parcVal(pr, np)) + '</strong></span><span class="avista">ou ' + brl(pr) + ' à vista</span>'
-            : '<span><strong class="price">' + brl(pr) + '</strong>' + (sizes.length ? '' : '<span class="perkg">/kg</span>') + (promo ? '<span class="disc">%</span>' : '') + '</span>') + '</div></div>';
+            : '<span><strong class="price">' + brl(pr) + '</strong>' + (sizes.length ? '' : '<span class="perkg">/kg</span>') + (promo ? '<span class="disc">%</span>' : '') + '</span>') + '</div></div>' + (!only && sizes.length && nParc(pr) > 1 ? '<div class="parc">ou ' + nParc(pr) + 'x de ' + brl(parcVal(pr, nParc(pr))) + '</div>' : '');
   h += only ? '<button type="button" class="accent hasic" data-add' + (available(p, 0) <= 0 ? ' disabled' : '') + '>' + ic('cart') + (available(p, 0) <= 0 ? 'Indisponível' : 'Adicionar') + '</button>'
             : '<a class="golink" href="' + href + '">Ver opções</a>';
   return h + '</div></article>';
