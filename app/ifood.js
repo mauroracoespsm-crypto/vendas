@@ -64,6 +64,33 @@
     if (u) { preencher(p); p.usado = true; }
     else p.ignorado = true;
     render();
+    marcar(p.id, u ? 'usado' : 'ignorado');
   });
-  window.mauroIfood = {set(list) { pedidos = list; render(); }};
+  // Lê os pedidos de hoje na nuvem (precisa estar logado na nuvem das Entregas; sem login o cartão some).
+  const logado = () => { try { return typeof syncMeta === 'function' && !!syncMeta().session; } catch { return false; } };
+  const dePedido = r => ({id:r.id, numero:r.numero ? '#' + r.numero : '', cliente:r.cliente, hora:new Date(r.criado_em).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}),
+    endereco:r.endereco, comp:r.complemento, ref:r.referencia, localizador:/^\d{8}$/.test(r.localizador) ? r.localizador : '', pago:r.pago, total:r.total_cents, troco:r.troco_cents,
+    usado:r.status === 'usado', ignorado:r.status === 'ignorado'});
+  async function marcar(id, status) {
+    if (!logado()) return;
+    try { await sbFetch('/rest/v1/ifood_pedidos?id=eq.' + encodeURIComponent(id), {method:'PATCH', body:{status}}); } catch (e) { console.warn(e); }
+  }
+  let antes = new Set();
+  async function buscar() {
+    if (!logado() || document.hidden) return;
+    try {
+      const desde = new Date(); desde.setHours(0, 0, 0, 0);
+      const r = await sbFetch('/rest/v1/ifood_pedidos?select=*&status=in.(novo,usado)&criado_em=gte.' + encodeURIComponent(desde.toISOString()) + '&order=criado_em.asc');
+      if (!r.ok || !Array.isArray(r.json)) return;
+      pedidos = r.json.map(dePedido);
+      const novos = pedidos.filter(p => !p.usado && !antes.has(p.id));
+      if (antes.size && novos.length && typeof sound === 'function') { try { sound('ok'); } catch {} }
+      antes = new Set(pedidos.map(p => p.id));
+      render();
+    } catch (e) { console.warn(e); }
+  }
+  buscar();
+  setInterval(buscar, 20000);
+  document.addEventListener('visibilitychange', buscar);
+  window.mauroIfood = {set(list) { pedidos = list; render(); }, buscar};
 })();
