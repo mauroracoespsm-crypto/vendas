@@ -2,7 +2,7 @@
 // Sempre tenta a versão nova primeiro; sem internet, usa a cópia guardada.
 const CACHE = 'mauro-sistema-v26';
 const FILES = ['./', 'index.html', 'pdv.html', 'entregas.html', 'manifest.webmanifest',
-  'pdv-nuvem.js', 'boletos.js', 'granel.js', 'anim.js', 'pdv-tema.css', 'entregas-tema.css', 'logo.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png'];
+  'pdv-nuvem.js', 'boletos.js', 'produtos.js', 'anim.js', 'pdv-tema.css', 'entregas-tema.css', 'logo.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

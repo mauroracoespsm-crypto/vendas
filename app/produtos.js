@@ -1,17 +1,19 @@
-/* Margem do granel no cadastro do produto.
+/* Produtos: margem do granel no cadastro + fornecedores cadastrados na entrada de mercadoria.
    Este arquivo é colocado DENTRO da página do PDV pelo app (index.html), sem mudar o pdv.html.
    - Na linha amarela "Granel" do cadastro entram "Custo do kg" e "Margem %", como já existe nos sacos.
    - Mexeu no custo ou na margem: o preço do kg é recalculado. Mexeu no preço: a margem é recalculada.
      (Mesma conta dos sacos: margem = (venda − custo) ÷ custo.)
    - Embaixo aparece o resultado: preço do kg, lucro por kg e a comparação com o saco.
    - O custo do kg digitado fica salvo no produto (p.granel.custoKg), o mesmo campo que Entrada e
-     Abrir saco já usam. Na lista de Produtos o granel mostra custo e margem. */
+     Abrir saco já usam. Na lista de Produtos o granel mostra custo e margem.
+   - Entrada (do produto e "Entrada de mercadoria"): o campo "Fornecedor / nota" abre a lista dos
+     fornecedores já cadastrados (window.MauroForn, do boletos.js). Ainda dá para escrever à mão. */
 (() => {
   'use strict';
-  if (window.__mauroGranel) return;
+  if (window.__mauroProdutos) return;
   try { if (typeof openProd !== 'function' || typeof money !== 'function' || typeof products === 'undefined') return; }
   catch { return; }
-  window.__mauroGranel = true;
+  window.__mauroProdutos = true;
 
   const css = document.createElement('style');
   css.textContent =
@@ -29,7 +31,7 @@
   const origOpen = openProd;
   openProd = function (p) {
     const r = origOpen.apply(this, arguments);
-    try { liga(p || null); } catch (e) { console.warn('granel.js', e); }
+    try { liga(p || null); } catch (e) { console.warn('produtos.js', e); }
     return r;
   };
 
@@ -107,7 +109,7 @@
           alvo.granel.custoKg = r2(c); saveAll();
           if (typeof curTab !== 'undefined' && curTab === 'prods') renderProds();
         }
-      } catch (e) { console.warn('granel.js', e); }
+      } catch (e) { console.warn('produtos.js', e); }
       return r;
     };
   }
@@ -128,7 +130,54 @@
           s.innerHTML = 'custo ' + brl(c) + ' · margem <b' + (m < 0 ? ' class="r"' : '') + '>' + nTxt(m, 1) + '%</b>';
           sp.querySelector('b').after(s);
         }
-      } catch (e) { console.warn('granel.js', e); }
+      } catch (e) { console.warn('produtos.js', e); }
+      return r;
+    };
+  }
+
+  /* entrada: escolher fornecedor já cadastrado no campo "Fornecedor / nota" */
+  const forns = () => ((window.MauroForn && Array.isArray(window.MauroForn.list)) ? window.MauroForn.list : (store.get('fornecedores', []) || []))
+    .filter(f => f && f.nome && f.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome));
+  const css2 = document.createElement('style');
+  css2.textContent = '.fwrap{position:relative}.flist{margin-top:.3rem;max-height:13.5rem;overflow:auto;background:white;border:1px solid #c9d0ee;border-radius:12px;box-shadow:0 12px 30px rgba(27,35,84,.18);padding:.3rem}' +
+    '.flist[hidden]{display:none}.flist button{display:flex;width:100%;justify-content:space-between;gap:.6rem;align-items:center;text-align:left;border:0;background:none;padding:.5rem .6rem;border-radius:9px;font-weight:650;color:var(--ink);cursor:pointer}' +
+    '.flist button small{white-space:nowrap;color:var(--muted);font-weight:500;font-size:.78rem}.flist button.on,.flist button:hover{background:#edf0ff}.flist p{margin:0;padding:.4rem .6rem;color:var(--muted);font-size:.85rem}';
+  document.head.appendChild(css2);
+  function ligaForn(inp) {
+    if (!inp || inp.dataset.forn) return;
+    const todos = forns(); if (!todos.length) return;
+    inp.dataset.forn = '1'; inp.setAttribute('autocomplete', 'off');
+    inp.placeholder = 'Escolha um fornecedor cadastrado ou escreva (opcional)';
+    const w = document.createElement('div'); w.className = 'fwrap'; inp.after(w); w.appendChild(inp);
+    const box = document.createElement('div'); box.className = 'flist'; box.hidden = true; w.appendChild(box);
+    let l = [], k = -1;
+    const desenha = () => {
+      const q = norm(inp.value);
+      l = todos.filter(f => !q || norm(f.nome + ' ' + (f.razao || '') + ' ' + (f.cnpj || '')).includes(q));
+      if (q && l.length === 1 && norm(l[0].nome) === q) l = [];
+      k = Math.min(k, l.length - 1);
+      box.innerHTML = l.map((f, i) => '<button type="button" data-fi="' + i + '"' + (i === k ? ' class="on"' : '') + '><span>' + esc(f.nome) + '</span><small>' + esc(f.cnpj || f.fone || '') + '</small></button>').join('') ||
+        (q ? '<p>Nenhum fornecedor com esse nome. Pode escrever assim mesmo.</p>' : '');
+      box.hidden = !box.innerHTML;
+    };
+    const escolhe = i => { inp.value = l[i].nome; box.hidden = true; k = -1; inp.dispatchEvent(new Event('input', {bubbles:true})); };
+    inp.addEventListener('focus', () => { k = -1; desenha(); });
+    inp.addEventListener('input', e => { if (e.isTrusted) { k = -1; desenha(); } });
+    inp.addEventListener('blur', () => setTimeout(() => { box.hidden = true; }, 150));
+    inp.addEventListener('keydown', e => {
+      if (box.hidden) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); k = (k + (e.key === 'ArrowDown' ? 1 : -1) + l.length) % Math.max(1, l.length); desenha(); box.querySelector('.on')?.scrollIntoView({block:'nearest'}); }
+      else if (e.key === 'Enter' && k >= 0 && l[k]) { e.preventDefault(); escolhe(k); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); box.hidden = true; }
+    });
+    box.addEventListener('mousedown', e => e.preventDefault());
+    box.addEventListener('click', e => { const b = e.target.closest('[data-fi]'); if (b) escolhe(+b.dataset.fi); });
+  }
+  if (typeof openDlg === 'function') {
+    const origDlg = openDlg;
+    openDlg = function () {
+      const r = origDlg.apply(this, arguments);
+      try { ligaForn(document.getElementById('eO')); ligaForn(document.getElementById('elO')); } catch (e) { console.warn('produtos.js', e); }
       return r;
     };
   }
