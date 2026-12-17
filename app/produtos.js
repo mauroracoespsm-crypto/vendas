@@ -135,50 +135,205 @@
     };
   }
 
-  /* entrada: escolher fornecedor já cadastrado no campo "Fornecedor / nota" */
-  const forns = () => ((window.MauroForn && Array.isArray(window.MauroForn.list)) ? window.MauroForn.list : (store.get('fornecedores', []) || []))
-    .filter(f => f && f.nome && f.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome));
+  /* ================= fornecedores: lista que abre no campo, vínculo produto ↔ fornecedor ================= */
+  const MF = () => { if (!window.MauroForn) window.MauroForn = {list: store.get('fornecedores', [])}; if (!Array.isArray(window.MauroForn.list)) window.MauroForn.list = []; return window.MauroForn; };
+  const forns = () => MF().list.filter(f => f && f.nome && f.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome));
+  const fornId = id => MF().list.find(f => f.id === id);
+  const fornNome = n => { const k = norm(n); return k ? MF().list.find(f => norm(f.nome) === k) : null; };
+  const pForns = p => (Array.isArray(p.forns) ? p.forns : []).filter(id => fornId(id));
+  const prodsDo = f => products.filter(p => (p.forns || []).includes(f.id)).sort((a, b) => a.nome.localeCompare(b.nome));
+  const vincula = (p, f) => { if (!p || !f) return false; if (!Array.isArray(p.forns)) p.forns = []; if (p.forns.includes(f.id)) return false; p.forns.push(f.id); return true; };
+  const desvincula = (p, f) => { if (Array.isArray(p.forns)) p.forns = p.forns.filter(x => x !== f.id); };
+  function novoForn(nome) {
+    const f = {id:uid(), nome:nome.trim().slice(0, 50), cnpj:'', fone:'', contato:'', obs:'', razao:'', endereco:'', email:'', situacao:'', chaves:[], criado:new Date().toISOString()};
+    MF().list.push(f); store.set('fornecedores', MF().list); return f;
+  }
+  /* entrada com fornecedor no campo (ou nota de fornecedor) liga o produto a ele sozinho */
+  const fornDaObs = obs => { const o = norm(obs); if (!o) return null; let best = null;
+    for (const f of MF().list) { const n = norm(f.nome); if (n && (o === n || o.endsWith(' ' + n) || o.startsWith(n + ' ')) && (!best || n.length > norm(best.nome).length)) best = f; }
+    return best; };
+  if (typeof addMov === 'function') {
+    const origMov = addMov;
+    addMov = function (p, tipo, qtd, obs) {
+      const r = origMov.apply(this, arguments);
+      try { if (tipo === 'entrada' && p && obs) vincula(prodById(p.id) || p, fornDaObs(obs)); } catch (e) { console.warn('produtos.js', e); }
+      return r;
+    };
+  }
+  /* uma vez por produto: aproveita o que o sistema já sabe (itens de notas já lançados e entradas antigas com o nome do fornecedor) */
+  function aprende() {
+    let mudou = false;
+    const ja = new Set(products.filter(p => p.fornAuto).map(p => p.id)), add = (pid, f) => { if (ja.has(pid)) return; const p = prodById(pid); if (p && vincula(p, f)) mudou = true; };
+    for (const f of MF().list) for (const m of Object.values(f.mapa || {})) add(String(m.v || '').split('|')[0], f);
+    for (const m of movs) if (m.tipo === 'entrada' && m.obs) { const f = fornDaObs(m.obs); if (f) add(m.pid, f); }
+    for (const p of products) if (!p.fornAuto) { p.fornAuto = true; mudou = true; }
+    if (mudou) saveAll();
+  }
+  setTimeout(() => { try { if (MF().list.length) aprende(); } catch (e) { console.warn('produtos.js', e); } }, 4000);
+
   const css2 = document.createElement('style');
   css2.textContent = '.fwrap{position:relative}.flist{margin-top:.3rem;max-height:13.5rem;overflow:auto;background:white;border:1px solid #c9d0ee;border-radius:12px;box-shadow:0 12px 30px rgba(27,35,84,.18);padding:.3rem}' +
     '.flist[hidden]{display:none}.flist button{display:flex;width:100%;justify-content:space-between;gap:.6rem;align-items:center;text-align:left;border:0;background:none;padding:.5rem .6rem;border-radius:9px;font-weight:650;color:var(--ink);cursor:pointer}' +
-    '.flist button small{white-space:nowrap;color:var(--muted);font-weight:500;font-size:.78rem}.flist button.on,.flist button:hover{background:#edf0ff}.flist p{margin:0;padding:.4rem .6rem;color:var(--muted);font-size:.85rem}';
+    '.flist button small{white-space:nowrap;color:var(--muted);font-weight:500;font-size:.78rem}.flist button small.dp{color:var(--green);font-weight:700}.flist button.on,.flist button:hover{background:#edf0ff}.flist p{margin:0;padding:.4rem .6rem;color:var(--muted);font-size:.85rem}' +
+    '.fchip{display:inline-flex;align-items:center;gap:.35rem;margin:.35rem .35rem 0 0;padding:.3rem .35rem .3rem .7rem;border-radius:2rem;background:#edf0ff;color:var(--blue);font-weight:700;font-size:.88rem}' +
+    '.fchip button{border:0;background:white;color:var(--muted);width:1.5rem;height:1.5rem;border-radius:50%;padding:0;line-height:1;cursor:pointer;font-size:1rem}.fchip button:hover{color:var(--red)}' +
+    '.fpv{display:flex;flex-direction:column;gap:.15rem;margin-top:.25rem;padding-top:.45rem;border-top:1px dashed var(--line);font-size:.86rem}.fpv b{font-size:.8rem;color:var(--muted)}.fpv span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.fprl{display:grid;gap:.35rem;margin-top:.6rem;max-height:52vh;overflow:auto}.fprl>div{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.5rem;align-items:center;border:1px solid var(--line);border-radius:12px;padding:.45rem .6rem}' +
+    '.fprl small{display:block;color:var(--muted)}.fprl small.z{color:var(--red);font-weight:700}' +
+    '#prodTable small.gforn{display:block;color:var(--muted);margin-top:.15rem}';
   document.head.appendChild(css2);
-  function ligaForn(inp) {
+
+  /* caixa de busca com lista que abre embaixo (cfg.itens() → [{t, s, x, dp}], cfg.pick(item)) */
+  function combo(inp, cfg) {
     if (!inp || inp.dataset.forn) return;
-    const todos = forns(); if (!todos.length) return;
     inp.dataset.forn = '1'; inp.setAttribute('autocomplete', 'off');
-    inp.placeholder = 'Escolha um fornecedor cadastrado ou escreva (opcional)';
     const w = document.createElement('div'); w.className = 'fwrap'; inp.after(w); w.appendChild(inp);
     const box = document.createElement('div'); box.className = 'flist'; box.hidden = true; w.appendChild(box);
     let l = [], k = -1;
     const desenha = () => {
       const q = norm(inp.value);
-      l = todos.filter(f => !q || norm(f.nome + ' ' + (f.razao || '') + ' ' + (f.cnpj || '')).includes(q));
-      if (q && l.length === 1 && norm(l[0].nome) === q) l = [];
+      l = cfg.itens().filter(o => !q || norm(o.t + ' ' + (o.x || '')).includes(q));
+      if (cfg.livre && q && l.length === 1 && norm(l[0].t) === q) l = [];
+      if (cfg.novo && q && !l.some(o => norm(o.t) === q)) l.push({t:inp.value.trim(), s:'', novo:true});
       k = Math.min(k, l.length - 1);
-      box.innerHTML = l.map((f, i) => '<button type="button" data-fi="' + i + '"' + (i === k ? ' class="on"' : '') + '><span>' + esc(f.nome) + '</span><small>' + esc(f.cnpj || f.fone || '') + '</small></button>').join('') ||
-        (q ? '<p>Nenhum fornecedor com esse nome. Pode escrever assim mesmo.</p>' : '');
+      box.innerHTML = l.map((o, i) => '<button type="button" data-fi="' + i + '"' + (i === k ? ' class="on"' : '') + '><span>' + (o.novo ? '+ Cadastrar “' + esc(o.t) + '”' : esc(o.t)) + '</span><small' + (o.dp ? ' class="dp"' : '') + '>' + esc(o.s || '') + '</small></button>').join('') ||
+        (q ? '<p>' + esc(cfg.vazio || 'Nada encontrado.') + '</p>' : '');
       box.hidden = !box.innerHTML;
     };
-    const escolhe = i => { inp.value = l[i].nome; box.hidden = true; k = -1; inp.dispatchEvent(new Event('input', {bubbles:true})); };
+    const escolhe = i => { const o = l[i]; box.hidden = true; k = -1; cfg.pick(o); };
     inp.addEventListener('focus', () => { k = -1; desenha(); });
     inp.addEventListener('input', e => { if (e.isTrusted) { k = -1; desenha(); } });
     inp.addEventListener('blur', () => setTimeout(() => { box.hidden = true; }, 150));
     inp.addEventListener('keydown', e => {
-      if (box.hidden) return;
+      if (box.hidden) { if (e.key === 'Enter' && cfg.novo) e.preventDefault(); return; }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); k = (k + (e.key === 'ArrowDown' ? 1 : -1) + l.length) % Math.max(1, l.length); desenha(); box.querySelector('.on')?.scrollIntoView({block:'nearest'}); }
-      else if (e.key === 'Enter' && k >= 0 && l[k]) { e.preventDefault(); escolhe(k); }
+      else if (e.key === 'Enter' && (k >= 0 || (cfg.novo && l.length))) { e.preventDefault(); escolhe(Math.max(0, k)); }
       else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); box.hidden = true; }
     });
     box.addEventListener('mousedown', e => e.preventDefault());
     box.addEventListener('click', e => { const b = e.target.closest('[data-fi]'); if (b) escolhe(+b.dataset.fi); });
+    return {fecha: () => { box.hidden = true; }, abre: desenha};
   }
+  const fornInfo = f => f.cnpj ? f.cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : String(f.fone || '').replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3');
+
+  /* campo "Fornecedor / nota" da Entrada: fornecedores do produto vêm primeiro */
+  let entradaPid = null;
+  function ligaForn(inp, pid) {
+    if (!inp || !forns().length) return;
+    inp.placeholder = 'Escolha um fornecedor cadastrado ou escreva (opcional)';
+    const p = pid && prodById(pid), meus = p ? pForns(p) : [];
+    combo(inp, {livre:true, vazio:'Nenhum fornecedor com esse nome. Pode escrever assim mesmo.',
+      itens: () => forns().map(f => ({t:f.nome, x:f.cnpj + ' ' + (f.razao || ''), s: meus.includes(f.id) ? 'fornecedor deste produto' : fornInfo(f), dp: meus.includes(f.id), f}))
+        .sort((a, b) => (b.dp ? 1 : 0) - (a.dp ? 1 : 0)),
+      pick: o => { inp.value = o.t; inp.dispatchEvent(new Event('input', {bubbles:true})); }});
+    if (p && meus.length && !inp.value) {
+      /* sugere o fornecedor da última entrada deste produto (ou o primeiro ligado) */
+      const ult = movs.slice().reverse().find(m => m.pid === p.id && m.tipo === 'entrada' && fornDaObs(m.obs) && meus.includes(fornDaObs(m.obs).id));
+      inp.value = (ult ? fornDaObs(ult.obs) : fornId(meus[0])).nome;
+    }
+  }
+  if (typeof openEntrada === 'function') {
+    const origEnt = openEntrada;
+    openEntrada = function (id) { entradaPid = id; try { return origEnt.apply(this, arguments); } finally { entradaPid = null; } };
+  }
+
+  /* cadastro do produto: quadro "Fornecedores" */
+  function ligaProdForn(p) {
+    const fs = document.getElementById('fsUn'); if (!fs || document.getElementById('fsForn')) return;
+    let sel = p ? pForns(p).slice() : [];
+    const box = document.createElement('fieldset'); box.className = 'part'; box.id = 'fsForn'; box.style.marginTop = '1rem';
+    box.innerHTML = '<legend>Fornecedores</legend><p class="hint" style="margin-top:0">De quem você compra este produto. Na Entrada, o fornecedor já vem preenchido, e na tela Fornecedores aparecem os produtos de cada um.</p>' +
+      '<div id="fnChips"></div><input id="fnAdd" placeholder="Buscar fornecedor para ligar (ou escrever um nome novo)">';
+    fs.after(box);
+    const chips = document.getElementById('fnChips'), inp = document.getElementById('fnAdd');
+    const desenha = () => { chips.innerHTML = sel.map(id => fornId(id)).filter(Boolean).map(f => '<span class="fchip">' + esc(f.nome) + '<button type="button" data-fx="' + f.id + '" aria-label="Tirar ' + esc(f.nome) + '" title="Tirar">×</button></span>').join('') || '<p class="hint" style="margin:.2rem 0 0">Nenhum fornecedor ligado ainda.</p>'; };
+    chips.addEventListener('click', e => { const b = e.target.closest('[data-fx]'); if (b) { sel = sel.filter(x => x !== b.dataset.fx); desenha(); } });
+    combo(inp, {novo:true, vazio:'Nenhum fornecedor com esse nome.',
+      itens: () => forns().filter(f => !sel.includes(f.id)).map(f => ({t:f.nome, x:f.cnpj + ' ' + (f.razao || ''), s:fornInfo(f), f})),
+      pick: o => { const f = o.novo ? (fornNome(o.t) || novoForn(o.t)) : o.f; if (f && !sel.includes(f.id)) sel.push(f.id); inp.value = ''; desenha(); setTimeout(() => inp.focus()); }});
+    desenha();
+    const okOrig = dlgOnOk, antes = new Set(products.map(x => x.id));
+    dlgOnOk = function () {
+      const r = okOrig.apply(this, arguments);
+      if (r === false) return r;
+      try {
+        const alvo = p ? prodById(p.id) : products.find(x => !antes.has(x.id));
+        if (alvo && JSON.stringify(pForns(alvo)) !== JSON.stringify(sel)) { alvo.forns = sel.slice(); alvo.fornAuto = true; saveAll(); if (curTab === 'prods') renderProds(); }
+      } catch (e) { console.warn('produtos.js', e); }
+      return r;
+    };
+  }
+
+  /* tela Fornecedores: produtos de cada um no cartão + janela para ligar/tirar produtos */
+  const resumoEst = p => { const ap = p.apres.filter(a => tipoAp(a) !== 'insumo'); const t = ap.reduce((a, x) => a + (x.estoque || 0), 0);
+    return [ap.length ? nTxt(t) + ' un' : '', vendeGr(p) ? kgTxt(p.granel.estoque || 0) + ' a granel' : ''].filter(Boolean).join(' · ') || 'sem estoque'; };
+  function enfeitaForn() {
+    const tab = document.getElementById('tab-forn'); if (!tab) return;
+    for (const c of tab.querySelectorAll('.fornc')) {
+      if (c.querySelector('.fpv')) continue;
+      const b = c.querySelector('[data-fedit]'), f = b && fornId(b.dataset.fedit); if (!f) continue;
+      const l = prodsDo(f), d = document.createElement('div'); d.className = 'fpv';
+      d.innerHTML = '<b>' + (l.length ? l.length + ' produto' + (l.length > 1 ? 's' : '') : 'Nenhum produto ligado') + '</b>' + l.slice(0, 3).map(p => '<span>' + esc(p.nome) + '</span>').join('') + (l.length > 3 ? '<span class="muted">e mais ' + (l.length - 3) + '</span>' : '');
+      c.querySelector('.fv').after(d);
+      const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'mini'; bt.dataset.fprods = f.id; bt.innerHTML = ic('box') + ' Produtos';
+      c.querySelector('.fb').prepend(bt);
+    }
+  }
+  function prodsForn(f) {
+    const desenha = () => { const l = prodsDo(f);
+      document.getElementById('fpL').innerHTML = l.map(p => { const [, cor] = nivel(p);
+        return '<div><span><b>' + esc(p.nome) + '</b><small' + (cor === 'r' ? ' class="z"' : '') + '>' + esc(catNome(p.catId)) + ' · ' + resumoEst(p) + '</small></span><button type="button" class="mini primary" data-fpe="' + p.id + '">' + ic('in') + ' Entrada</button><button type="button" class="mini danger" data-fpx="' + p.id + '" aria-label="Tirar ' + esc(p.nome) + '" title="Tirar deste fornecedor">×</button></div>'; }).join('') ||
+        '<p class="hint">Nenhum produto ligado a ' + esc(f.nome) + ' ainda. Busque acima para ligar.</p>';
+      paintIcons(document.getElementById('fpL')); };
+    openDlg('Produtos de ' + f.nome, '<input id="fpQ" placeholder="Buscar produto para ligar a este fornecedor"><div class="fprl" id="fpL"></div>' +
+      '<p class="hint">A ligação também é feita sozinha quando você dá entrada com o nome do fornecedor ou pela nota fiscal.</p>', 'Pronto', () => { saveAll(); });
+    const atualiza = () => { const tab = document.getElementById('tab-forn'); if (!tab) return; tab.querySelectorAll('.fpv,[data-fprods]').forEach(x => x.remove()); enfeitaForn(); };
+    document.getElementById('dlg').addEventListener('close', atualiza, {once:true});
+    const q = document.getElementById('fpQ');
+    combo(q, {vazio:'Nenhum produto com esse nome.',
+      itens: () => products.filter(p => !(p.forns || []).includes(f.id)).sort((a, b) => a.nome.localeCompare(b.nome)).map(p => ({t:p.nome, x:(p.marca || '') + ' ' + p.apres.map(a => a.ean).join(' '), s:catNome(p.catId), p})),
+      pick: o => { vincula(o.p, f); o.p.fornAuto = true; saveAll(); q.value = ''; desenha(); setTimeout(() => q.focus()); }});
+    document.getElementById('fpL').addEventListener('click', e => {
+      const x = e.target.closest('[data-fpx]'); if (x) { const p = prodById(x.dataset.fpx); desvincula(p, f); p.fornAuto = true; saveAll(); return desenha(); }
+      const en = e.target.closest('[data-fpe]'); if (en) { saveAll(); openEntrada(en.dataset.fpe); const o = document.getElementById('eO'); if (o) o.value = f.nome; }
+    });
+    desenha(); setTimeout(() => q.focus(), 50);
+  }
+  const tabF = () => document.getElementById('tab-forn');
+  const obsForn = new MutationObserver(() => { try { enfeitaForn(); } catch (e) { console.warn('produtos.js', e); } });
+  const ligaTab = () => { const t = tabF(); if (!t || t.dataset.fprod) return !!t; t.dataset.fprod = '1'; obsForn.observe(t, {childList:true});
+    t.addEventListener('click', e => { const b = e.target.closest('[data-fprods]'); if (b) { e.stopPropagation(); const f = fornId(b.dataset.fprods); if (f) prodsForn(f); } }, true); enfeitaForn(); return true; };
+  if (!ligaTab()) { const iv = setInterval(() => { if (ligaTab()) clearInterval(iv); }, 500); setTimeout(() => clearInterval(iv), 15000); }
+
+  /* lista de Produtos: nome do fornecedor embaixo do produto */
+  if (typeof renderProdTable === 'function') {
+    const origTab2 = renderProdTable;
+    renderProdTable = function () {
+      const r = origTab2.apply(this, arguments);
+      try {
+        for (const tr of document.querySelectorAll('#prodTable tr')) {
+          const b = tr.querySelector('[data-pd]'), td = tr.children[0]; if (!b || !td || td.querySelector('.gforn')) continue;
+          const p = prodById(b.dataset.pd), l = p ? pForns(p).map(id => fornId(id).nome) : [];
+          if (!l.length) continue;
+          const s = document.createElement('small'); s.className = 'gforn'; s.textContent = 'Fornecedor: ' + l.join(', ');
+          td.appendChild(s);
+        }
+      } catch (e) { console.warn('produtos.js', e); }
+      return r;
+    };
+  }
+
   if (typeof openDlg === 'function') {
     const origDlg = openDlg;
     openDlg = function () {
       const r = origDlg.apply(this, arguments);
-      try { ligaForn(document.getElementById('eO')); ligaForn(document.getElementById('elO')); } catch (e) { console.warn('produtos.js', e); }
+      try { ligaForn(document.getElementById('eO'), entradaPid); ligaForn(document.getElementById('elO'), null); } catch (e) { console.warn('produtos.js', e); }
       return r;
     };
+  }
+  /* cadastro do produto: liga o quadro de fornecedores depois que a janela abre */
+  {
+    const origOpen2 = openProd;
+    openProd = function (p) { const r = origOpen2.apply(this, arguments); try { ligaProdForn(p || null); } catch (e) { console.warn('produtos.js', e); } return r; };
   }
 })();
