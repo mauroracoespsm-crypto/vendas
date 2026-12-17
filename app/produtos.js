@@ -180,7 +180,9 @@
     '.fpv{display:flex;flex-direction:column;gap:.15rem;margin-top:.25rem;padding-top:.45rem;border-top:1px dashed var(--line);font-size:.86rem}.fpv b{font-size:.8rem;color:var(--muted)}.fpv span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '.fprl{display:grid;gap:.35rem;margin-top:.6rem;max-height:52vh;overflow:auto}.fprl>div{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.5rem;align-items:center;border:1px solid var(--line);border-radius:12px;padding:.45rem .6rem}' +
     '.fprl small{display:block;color:var(--muted)}.fprl small.z{color:var(--red);font-weight:700}' +
-    '#prodTable small.gforn{display:block;color:var(--muted);margin-top:.15rem}';
+    '#prodTable small.gforn{display:block;color:var(--muted);margin-top:.15rem}' +
+    '.fnCampo{min-width:0}.fnCampo .fwrap .flist{position:absolute;left:0;right:0;z-index:6}.fnCampo .fchip{max-width:100%}.fnCampo .fchip>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fnCampo .fchip button{flex:none}' +
+    '@media(max-width:820px){.row3>.fnCampo{grid-column:1/-1}}';
   document.head.appendChild(css2);
 
   /* caixa de busca com lista que abre embaixo (cfg.itens() → [{t, s, x, dp}], cfg.pick(item)) */
@@ -237,20 +239,22 @@
     openEntrada = function (id) { entradaPid = id; try { return origEnt.apply(this, arguments); } finally { entradaPid = null; } };
   }
 
-  /* cadastro do produto: quadro "Fornecedores" */
+  /* cadastro do produto: o campo "Marca" vira "Fornecedor" (escolhe entre os cadastrados).
+     A marca antiga continua guardada no produto (campo escondido), só não aparece mais. */
   function ligaProdForn(p) {
-    const fs = document.getElementById('fsUn'); if (!fs || document.getElementById('fsForn')) return;
+    const mk = document.getElementById('fMarca'); if (!mk || document.getElementById('fnAdd')) return;
     let sel = p ? pForns(p).slice() : [];
-    const box = document.createElement('fieldset'); box.className = 'part'; box.id = 'fsForn'; box.style.marginTop = '1rem';
-    box.innerHTML = '<legend>Fornecedores</legend><p class="hint" style="margin-top:0">De quem você compra este produto. Na Entrada, o fornecedor já vem preenchido, e na tela Fornecedores aparecem os produtos de cada um.</p>' +
-      '<div id="fnChips"></div><input id="fnAdd" placeholder="Buscar fornecedor para ligar (ou escrever um nome novo)">';
-    fs.after(box);
+    const lm = mk.closest('label'); lm.hidden = true; lm.id = 'fMarcaL';
+    const box = document.createElement('div'); box.className = 'fnCampo'; box.id = 'fsForn';
+    box.innerHTML = '<label for="fnAdd">Fornecedor</label><input id="fnAdd" placeholder="Escolha um fornecedor"><div id="fnChips"></div>';
+    lm.after(box);
     const chips = document.getElementById('fnChips'), inp = document.getElementById('fnAdd');
-    const desenha = () => { chips.innerHTML = sel.map(id => fornId(id)).filter(Boolean).map(f => '<span class="fchip">' + esc(f.nome) + '<button type="button" data-fx="' + f.id + '" aria-label="Tirar ' + esc(f.nome) + '" title="Tirar">×</button></span>').join('') || '<p class="hint" style="margin:.2rem 0 0">Nenhum fornecedor ligado ainda.</p>'; };
+    const desenha = () => { chips.innerHTML = sel.map(id => fornId(id)).filter(Boolean).map(f => '<span class="fchip"><span>' + esc(f.nome) + '</span><button type="button" data-fx="' + f.id + '" aria-label="Tirar ' + esc(f.nome) + '" title="Tirar">×</button></span>').join('');
+      inp.placeholder = sel.length ? 'Mais um fornecedor (opcional)' : 'Escolha um fornecedor'; };
     chips.addEventListener('click', e => { const b = e.target.closest('[data-fx]'); if (b) { sel = sel.filter(x => x !== b.dataset.fx); desenha(); } });
     combo(inp, {novo:true, vazio:'Nenhum fornecedor com esse nome.',
       itens: () => forns().filter(f => !sel.includes(f.id)).map(f => ({t:f.nome, x:f.cnpj + ' ' + (f.razao || ''), s:fornInfo(f), f})),
-      pick: o => { const f = o.novo ? (fornNome(o.t) || novoForn(o.t)) : o.f; if (f && !sel.includes(f.id)) sel.push(f.id); inp.value = ''; desenha(); setTimeout(() => inp.focus()); }});
+      pick: o => { const f = o.novo ? (fornNome(o.t) || novoForn(o.t)) : o.f; if (f && !sel.includes(f.id)) sel.push(f.id); inp.value = ''; desenha(); }});
     desenha();
     const okOrig = dlgOnOk, antes = new Set(products.map(x => x.id));
     dlgOnOk = function () {
@@ -311,9 +315,12 @@
     renderProdTable = function () {
       const r = origTab2.apply(this, arguments);
       try {
+        const pq = document.getElementById('pq'); if (pq) pq.placeholder = 'Buscar por nome ou código';
         for (const tr of document.querySelectorAll('#prodTable tr')) {
           const b = tr.querySelector('[data-pd]'), td = tr.children[0]; if (!b || !td || td.querySelector('.gforn')) continue;
           const p = prodById(b.dataset.pd), l = p ? pForns(p).map(id => fornId(id).nome) : [];
+          const pc = td.querySelector('small.pcat'), mk = p && (p.marca || '').trim();
+          if (pc && mk) for (const n of pc.childNodes) if (n.nodeType === 3 && n.nodeValue.endsWith(' · ' + mk)) n.nodeValue = n.nodeValue.slice(0, -(3 + mk.length));
           if (!l.length) continue;
           const s = document.createElement('small'); s.className = 'gforn'; s.textContent = 'Fornecedor: ' + l.join(', ');
           td.appendChild(s);
@@ -331,6 +338,30 @@
       return r;
     };
   }
+  /* Lista de compras para o WhatsApp: o filtro "Fornecedor / marca" vira só "Fornecedor".
+     Durante a montagem da lista, cada produto usa o nome do seu fornecedor no lugar da marca
+     (a marca volta na mesma hora; nada é salvo nesse meio tempo). Escolher o fornecedor
+     preenche o WhatsApp dele, se estiver no cadastro. */
+  if (typeof openListaZap === 'function') {
+    const origZap = openListaZap;
+    openListaZap = function () {
+      const guard = products.map(p => [p, p.marca]);
+      const ult = {};
+      for (const m of movs) if (m.tipo === 'entrada') { const f = fornDaObs(m.obs); if (f) ult[m.pid] = f.id; }
+      for (const p of products) { const l = pForns(p); p.marca = l.length ? fornId(l.includes(ult[p.id]) ? ult[p.id] : l[0]).nome : ''; }
+      let r;
+      try { r = origZap.apply(this, arguments); } finally { for (const [p, m] of guard) p.marca = m; }
+      try {
+        const s = document.getElementById('lzM'); if (!s) return r;
+        const lb = s.closest('label'); if (lb && lb.firstChild.nodeType === 3) lb.firstChild.nodeValue = 'Fornecedor';
+        if (s.options[0]) s.options[0].textContent = 'Todos os fornecedores';
+        const z = document.getElementById('lzF');
+        s.addEventListener('change', () => { const f = fornNome(s.value), fo = f && String(f.fone || f.zap || '').replace(/\D/g, ''); if (z && fo && fo.length >= 10) z.value = fo; });
+      } catch (e) { console.warn('produtos.js', e); }
+      return r;
+    };
+  }
+
   /* cadastro do produto: liga o quadro de fornecedores depois que a janela abre */
   {
     const origOpen2 = openProd;
