@@ -232,6 +232,7 @@ main iframe.on { visibility:visible; }
     try { const d = f.contentDocument; if (!d || f.contentWindow.__mauroBoletos) return pr; const sc = d.createElement('script'); sc.src = 'boletos.js?v=12'; sc.async = false; d.body.appendChild(sc); } catch (e) { console.warn(e); }
     try { const d = f.contentDocument; if (d && !f.contentWindow.__mauroProdutos) { const sc = d.createElement('script'); sc.src = 'produtos.js?v=2'; sc.async = false; d.body.appendChild(sc); } } catch (e) { console.warn(e); }
     try { const d = f.contentDocument; if (d && !f.contentWindow.__mauroRevisao) { const sc = d.createElement('script'); sc.src = 'revisao.js?v=1'; sc.async = false; d.body.appendChild(sc); } } catch (e) { console.warn(e); }
+    try { const d = f.contentDocument; if (d && !f.contentWindow.__mauroContagem) { const sc = d.createElement('script'); sc.src = 'contagem.js?v=1'; sc.async = false; d.body.appendChild(sc); } } catch (e) { console.warn(e); }
     try { const d = f.contentDocument; if (!d || f.contentWindow.__mauroNuvem) return pr; const sc = d.createElement('script'); sc.src = 'pdv-nuvem.js?v=3'; sc.async = false; d.body.appendChild(sc); } catch (e) { console.warn(e); }
     return pr;
   }
