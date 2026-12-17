@@ -309,6 +309,7 @@
 .bolbtns{display:inline-flex;gap:.45rem;flex-wrap:wrap;justify-content:flex-end}
 #tab-fin .ovgrid.fin{grid-template-columns:minmax(0,1fr) 280px}
 #tab-fin .fcls{margin-top:.7rem}
+.nfpdf{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:.6rem 0 0}.nfpdf small{color:var(--muted);font-size:.8rem}
 #tab-fin .ovgrid.fin.so{grid-template-columns:1fr}
 #tab-fin .fres{padding:1rem 1.1rem}
 #tab-fin .fsts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem}
@@ -1127,6 +1128,7 @@
     let corpo = '<div class="notabox" style="margin-top:0"><span class="nfi">' + ic('receipt') + '</span><div><b>' + esc(nomeEmit(n)) + '</b> · NF ' + numNota(n.numero) + (n.serie > 1 ? ' série ' + n.serie : '') +
       ' <span class="badge ' + st[1] + '">' + st[0] + '</span><small>' + esc(bonito(n.emit_nome)) + ' · CNPJ ' + esc(cnpjFmt(n.emit_cnpj)) + (e.cidade ? ' · ' + esc(bonito(e.cidade)) + '/' + esc(e.uf) : '') + (f ? '' : ' · <b>fornecedor novo</b>') + '</small>' +
       '<small>Emitida em ' + dtBr(n.emissao) + ' · <b>' + brl(n.valor) + '</b></small><small>Chave ' + esc(n.chave) + '</small></div></div>';
+    corpo += '<p class="nfpdf"><button type="button" class="mini' + (n.completa ? ' primary' : '') + '" id="nfPdf">' + ic('file') + ' Ver nota em PDF (DANFE)</button>' + (n.completa ? '' : '<small>disponível depois da ciência, quando a nota completa chegar</small>') + '</p>';
     if (n.situacao !== 'autorizada') corpo += '<p class="bolerr">' + ic('alert') + ' Essa nota foi cancelada pelo fornecedor. Não lance contas nem dê entrada.</p>';
     else if (!n.completa) {
       corpo += n.ciencia_em ? '<p class="hint">' + ic('check') + ' Ciência enviada em ' + hrBr(n.ciencia_em) + '. A SEFAZ libera o XML completo (itens e parcelas) em alguns minutos.</p><p><button type="button" class="mini primary" id="nfBaixar">' + ic('down') + ' Buscar o XML agora</button></p>'
@@ -1151,6 +1153,7 @@
     openDlg('Nota fiscal recebida', corpo, null, null, true);
     const body = document.getElementById('dlgBody'); paintIcons(body);
     const $b = id => document.getElementById(id);
+    if ($b('nfPdf')) $b('nfPdf').addEventListener('click', e => verDanfe(n, e.currentTarget));
     if ($b('nfLanca')) $b('nfLanca').addEventListener('click', () => {
       const r = lancarParcelas(n); sound('ok');
       feedback([r.novas ? r.novas + (r.novas > 1 ? ' contas lançadas' : ' conta lançada') : '', r.ligadas ? r.ligadas + (r.ligadas > 1 ? ' boletos que já estavam lançados foram ligados' : ' boleto que já estava lançado foi ligado') + ' à nota (sem duplicar)' : ''].filter(Boolean).join(' e ') || 'As contas desta nota já estavam lançadas.');
@@ -1188,6 +1191,107 @@
     return '<label class="chk" style="margin-top:.8rem"><input type="checkbox" id="ctAuto"' + (e.ciencia_auto ? ' checked' : '') + '><span>Dar <b>ciência da operação</b> sozinho nas notas novas (é o que libera os itens e as parcelas; não confirma nem recusa a compra)</span></label>';
   }
   setTimeout(async () => { if (!temNuvem()) return; await carregarNotas(); badgeNotas(); sincronizarNotas(false); }, 6000);
+
+  /* ================= DANFE: a nota em PDF (montada do XML completo; imprimir ou "Salvar como PDF") ================= */
+  function barras128C(dig) {   // Code 128 conjunto C (a chave tem 44 dígitos): devolve um SVG
+    const cods = [105]; for (let i = 0; i < dig.length; i += 2) cods.push(+dig.slice(i, i + 2));
+    let soma = cods[0]; for (let i = 1; i < cods.length; i++) soma += cods[i] * i;
+    cods.push(soma % 103);
+    const pads = cods.map(c => C128[c]).concat(['2331112']);
+    let x = 10, barra = '';
+    for (const p of pads) for (let k = 0; k < p.length; k++) { const w = +p[k]; if (k % 2 === 0) barra += '<rect x="' + x + '" y="0" width="' + w + '" height="50"/>'; x += w; }
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + (x + 10) + ' 50" preserveAspectRatio="none" style="width:100%;height:13mm">' + barra + '</svg>';
+  }
+  function danfeHtml(xml) {
+    const doc = new DOMParser().parseFromString(xml, 'application/xml');
+    if (doc.getElementsByTagName('parsererror').length) throw Error('xml');
+    const um = (el, nome) => el ? el.getElementsByTagName(nome)[0] || null : null;
+    const tx = (el, caminho) => { let e = el; for (const n of caminho.split('/')) { e = um(e, n); if (!e) return ''; } return e.textContent.trim(); };
+    const inf = um(doc, 'infNFe'); if (!inf) throw Error('xml');
+    const ide = um(inf, 'ide'), em = um(inf, 'emit'), de = um(inf, 'dest'), tot = um(inf, 'ICMSTot'), tr = um(inf, 'transp'), prot = um(doc, 'infProt');
+    const chave = tx(prot, 'chNFe') || (inf.getAttribute('Id') || '').replace(/^NFe/, '');
+    const v = s => s === '' ? '' : (+s).toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2}), q = s => s === '' ? '' : (+s).toLocaleString('pt-BR', {maximumFractionDigits:4});
+    const doc14 = s => s.length === 14 ? cnpjFmt(s) : s.length === 11 ? s.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : s;
+    const dtx = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '';
+    const hrx = s => s && s.length > 16 ? s.slice(11, 19) : '';
+    const end = e => e ? [tx(e, 'xLgr') + (tx(e, 'nro') ? ', ' + tx(e, 'nro') : ''), tx(e, 'xCpl'), tx(e, 'xBairro')].filter(Boolean).join(' - ') : '';
+    const cep = s => s ? s.replace(/(\d{5})(\d{3})/, '$1-$2') : '';
+    const cx = (rot, val, cls) => '<td' + (cls ? ' class="' + cls + '"' : '') + '><i>' + rot + '</i><b>' + (val === '' ? '&nbsp;' : esc(String(val))) + '</b></td>';
+    const nNF = tx(ide, 'nNF').padStart(9, '0').replace(/(\d{3})(\d{3})(\d{3})/, '$1.$2.$3');
+    const chaveTxt = chave.replace(/(\d{4})/g, '$1 ').trim();
+    const ee = um(em, 'enderEmit'), ed = um(de, 'enderDest');
+    const modFrete = {0:'0 - Remetente', 1:'1 - Destinatário', 2:'2 - Terceiros', 3:'3 - Próprio rem.', 4:'4 - Próprio dest.', 9:'9 - Sem frete'}[tx(tr, 'modFrete')] || tx(tr, 'modFrete');
+    const vol = um(tr, 'vol');
+    const dets = [...inf.getElementsByTagName('det')];
+    const linhas = dets.map(d => {
+      const p = um(d, 'prod'), im = um(d, 'imposto'), ic0 = um(im, 'ICMS'), icm = ic0 && ic0.firstElementChild, ipi = um(im, 'IPITrib');
+      const cst = icm ? tx(icm, 'orig') + (tx(icm, 'CST') || tx(icm, 'CSOSN')) : '';
+      return '<tr><td>' + esc(tx(p, 'cProd')) + '</td><td class="l">' + esc(tx(p, 'xProd')) + '</td><td>' + esc(tx(p, 'NCM')) + '</td><td>' + esc(cst) + '</td><td>' + esc(tx(p, 'CFOP')) + '</td><td>' + esc(tx(p, 'uCom')) + '</td>' +
+        '<td class="n">' + q(tx(p, 'qCom')) + '</td><td class="n">' + v(tx(p, 'vUnCom')) + '</td><td class="n">' + v(tx(p, 'vProd')) + '</td><td class="n">' + v(tx(icm, 'vBC')) + '</td><td class="n">' + v(tx(icm, 'vICMS')) + '</td><td class="n">' + v(tx(ipi, 'vIPI')) + '</td><td class="n">' + v(tx(icm, 'pICMS')) + '</td><td class="n">' + v(tx(ipi, 'pIPI')) + '</td></tr>';
+    }).join('');
+    const dups = [...inf.getElementsByTagName('dup')].map(d => '<span><i>Nº</i> ' + esc(tx(d, 'nDup')) + ' <i>Venc.</i> ' + dtx(tx(d, 'dVenc')) + ' <i>Valor</i> <b>R$ ' + v(tx(d, 'vDup')) + '</b></span>').join('');
+    const cpl = tx(um(inf, 'infAdic'), 'infCpl'), fisco = tx(um(inf, 'infAdic'), 'infAdFisco');
+    const titulo = 'NF ' + numNota(+tx(ide, 'nNF')) + ' - ' + (tx(em, 'xFant') || tx(em, 'xNome'));
+    const css = '@page{size:A4;margin:7mm}*{box-sizing:border-box}body{font:7.4pt Arial,Helvetica,sans-serif;color:#000;margin:0}' +
+      'table{width:100%;border-collapse:collapse;table-layout:fixed}td{border:.6pt solid #000;padding:1px 3px;vertical-align:top;overflow:hidden}' +
+      'td i{display:block;font-style:normal;font-size:5.6pt;text-transform:uppercase;white-space:nowrap}td b{display:block;font-weight:normal;font-size:8pt;min-height:10pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.n b,.n{text-align:right}.sec{font-weight:bold;font-size:6.6pt;margin:4px 0 1px;text-transform:uppercase}' +
+      '.can{border:.6pt solid #000;display:flex;gap:4px;margin-bottom:4px}.can div{border-right:.6pt solid #000;padding:2px 4px;flex:1}.can div:last-child{flex:none;width:34mm;border:0;text-align:center}' +
+      '.emit{text-align:center}.emit b{font-size:10pt;font-weight:bold;white-space:normal}.emit span{display:block;font-size:7pt;margin-top:2px}' +
+      '.dnf{text-align:center}.dnf b{font-size:13pt;font-weight:bold}.dnf span{display:block;font-size:6.5pt}.dnf em{font-style:normal;display:block;font-size:9pt;font-weight:bold;margin-top:2px}' +
+      '.ch b{font-size:7.8pt;text-align:center;white-space:nowrap;overflow:visible;text-overflow:clip}.dups span{display:inline-block;border:.6pt solid #000;padding:1px 4px;margin:1px 2px 1px 0}.dups i{font-style:normal;font-size:5.8pt}' +
+      '.itens td{font-size:6.6pt;text-align:center;white-space:normal}.itens td.l{text-align:left}.itens td.n{text-align:right}.itens th{border:.6pt solid #000;font-size:5.6pt;font-weight:normal;padding:1px}' +
+      '.obs b{white-space:pre-wrap;min-height:22mm;font-size:7pt}.rod{font-size:6pt;margin-top:3px;display:flex;justify-content:space-between}';
+    return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>' + esc(titulo) + '</title><style>' + css + '</style></head><body>' +
+      '<div class="can"><div>RECEBEMOS DE ' + esc(tx(em, 'xNome')) + ' OS PRODUTOS E/OU SERVIÇOS CONSTANTES DA NOTA FISCAL ELETRÔNICA INDICADA AO LADO.<br>' +
+        'EMISSÃO: ' + dtx(tx(ide, 'dhEmi')) + ' · VALOR TOTAL: R$ ' + v(tx(tot, 'vNF')) + ' · DESTINATÁRIO: ' + esc(tx(de, 'xNome')) + '<br><br>DATA DE RECEBIMENTO ______________ IDENTIFICAÇÃO E ASSINATURA DO RECEBEDOR ________________________________</div>' +
+        '<div><b style="font-size:11pt">NF-e</b><br>Nº ' + nNF + '<br>Série ' + esc(tx(ide, 'serie')) + '</div></div>' +
+      '<table><colgroup><col style="width:41%"><col style="width:17%"><col style="width:42%"></colgroup><tr>' +
+        '<td class="emit" rowspan="3"><b>' + esc(tx(em, 'xNome')) + '</b><span>' + esc(end(ee)) + '</span><span>' + esc(tx(ee, 'xMun')) + ' - ' + esc(tx(ee, 'UF')) + ' · CEP ' + cep(tx(ee, 'CEP')) + (tx(ee, 'fone') ? ' · Fone ' + esc(tx(ee, 'fone')) : '') + '</span></td>' +
+        '<td class="dnf" rowspan="3"><b>DANFE</b><span>Documento Auxiliar da Nota Fiscal Eletrônica</span><span>0 - Entrada<br>1 - Saída <b style="font-size:10pt;border:.6pt solid #000;padding:0 4px">' + esc(tx(ide, 'tpNF')) + '</b></span><em>Nº ' + nNF + '</em><em>Série ' + esc(tx(ide, 'serie')) + '</em></td>' +
+        '<td style="padding:3px 6px">' + barras128C(chave) + '</td></tr>' +
+        '<tr>' + cx('Chave de acesso', chaveTxt, 'ch') + '</tr>' +
+        '<tr><td style="font-size:7pt;text-align:center">Consulta de autenticidade no portal nacional da NF-e www.nfe.fazenda.gov.br/portal ou no site da SEFAZ autorizadora</td></tr></table>' +
+      '<table><colgroup><col style="width:58%"><col style="width:42%"></colgroup><tr>' + cx('Natureza da operação', tx(ide, 'natOp')) + cx('Protocolo de autorização de uso', tx(prot, 'nProt') ? tx(prot, 'nProt') + ' - ' + dtx(tx(prot, 'dhRecbto')) + ' ' + hrx(tx(prot, 'dhRecbto')) : '') + '</tr></table>' +
+      '<table><tr>' + cx('Inscrição estadual', tx(em, 'IE')) + cx('Insc. estadual do subst. trib.', tx(em, 'IEST')) + cx('CNPJ', doc14(tx(em, 'CNPJ') || tx(em, 'CPF'))) + '</tr></table>' +
+      '<div class="sec">Destinatário / remetente</div>' +
+      '<table><colgroup><col style="width:56%"><col style="width:26%"><col style="width:18%"></colgroup><tr>' + cx('Nome / razão social', tx(de, 'xNome')) + cx('CNPJ / CPF', doc14(tx(de, 'CNPJ') || tx(de, 'CPF'))) + cx('Data da emissão', dtx(tx(ide, 'dhEmi'))) + '</tr></table>' +
+      '<table><colgroup><col style="width:46%"><col style="width:24%"><col style="width:12%"><col style="width:18%"></colgroup><tr>' + cx('Endereço', end(ed)) + cx('Bairro / distrito', tx(ed, 'xBairro')) + cx('CEP', cep(tx(ed, 'CEP'))) + cx('Data da saída/entrada', dtx(tx(ide, 'dhSaiEnt'))) + '</tr></table>' +
+      '<table><colgroup><col style="width:40%"><col style="width:20%"><col style="width:6%"><col style="width:16%"><col style="width:18%"></colgroup><tr>' + cx('Município', tx(ed, 'xMun')) + cx('Fone / fax', tx(ed, 'fone')) + cx('UF', tx(ed, 'UF')) + cx('Inscrição estadual', tx(de, 'IE')) + cx('Hora da saída/entrada', hrx(tx(ide, 'dhSaiEnt'))) + '</tr></table>' +
+      (dups ? '<div class="sec">Fatura / duplicatas</div><div class="dups">' + dups + '</div>' : '') +
+      '<div class="sec">Cálculo do imposto</div>' +
+      '<table><tr>' + cx('Base de cálc. do ICMS', v(tx(tot, 'vBC')), 'n') + cx('Valor do ICMS', v(tx(tot, 'vICMS')), 'n') + cx('Base de cálc. ICMS S.T.', v(tx(tot, 'vBCST')), 'n') + cx('Valor do ICMS subst.', v(tx(tot, 'vST')), 'n') + cx('V. aprox. tributos', v(tx(tot, 'vTotTrib')), 'n') + cx('Valor total dos produtos', v(tx(tot, 'vProd')), 'n') + '</tr>' +
+        '<tr>' + cx('Valor do frete', v(tx(tot, 'vFrete')), 'n') + cx('Valor do seguro', v(tx(tot, 'vSeg')), 'n') + cx('Desconto', v(tx(tot, 'vDesc')), 'n') + cx('Outras despesas', v(tx(tot, 'vOutro')), 'n') + cx('Valor total do IPI', v(tx(tot, 'vIPI')), 'n') + cx('Valor total da nota', v(tx(tot, 'vNF')), 'n') + '</tr></table>' +
+      '<div class="sec">Transportador / volumes transportados</div>' +
+      '<table><colgroup><col style="width:38%"><col style="width:16%"><col style="width:14%"><col style="width:6%"><col style="width:26%"></colgroup><tr>' + cx('Nome / razão social', tx(tr, 'transporta/xNome')) + cx('Frete por conta', modFrete) + cx('Placa do veículo', tx(tr, 'veicTransp/placa')) + cx('UF', tx(tr, 'transporta/UF')) + cx('CNPJ / CPF', doc14(tx(tr, 'transporta/CNPJ') || tx(tr, 'transporta/CPF'))) + '</tr></table>' +
+      '<table><tr>' + cx('Quantidade', tx(vol, 'qVol'), 'n') + cx('Espécie', tx(vol, 'esp')) + cx('Marca', tx(vol, 'marca')) + cx('Numeração', tx(vol, 'nVol')) + cx('Peso bruto', q(tx(vol, 'pesoB')), 'n') + cx('Peso líquido', q(tx(vol, 'pesoL')), 'n') + '</tr></table>' +
+      '<div class="sec">Dados dos produtos / serviços</div>' +
+      '<table class="itens"><colgroup><col style="width:8%"><col style="width:27%"><col style="width:7%"><col style="width:4%"><col style="width:4.5%"><col style="width:3.5%"><col style="width:6%"><col style="width:7%"><col style="width:7%"><col style="width:6.5%"><col style="width:6%"><col style="width:5.5%"><col style="width:4.5%"><col style="width:4.5%"></colgroup>' +
+        '<tr><th>Código</th><th>Descrição do produto / serviço</th><th>NCM/SH</th><th>CST</th><th>CFOP</th><th>Un.</th><th>Quant.</th><th>Valor unit.</th><th>Valor total</th><th>B. cálc. ICMS</th><th>Valor ICMS</th><th>Valor IPI</th><th>Alíq. ICMS</th><th>Alíq. IPI</th></tr>' + linhas + '</table>' +
+      '<div class="sec">Dados adicionais</div>' +
+      '<table><colgroup><col style="width:68%"><col style="width:32%"></colgroup><tr>' + cx('Informações complementares', cpl, 'obs') + cx('Reservado ao fisco', fisco, 'obs') + '</tr></table>' +
+      '<div class="rod"><span>Impresso pelo sistema da Mauro Rações a partir do XML da NF-e baixado da SEFAZ.</span><span>Emissão ' + dtx(tx(ide, 'dhEmi')) + ' ' + hrx(tx(ide, 'dhEmi')) + '</span></div>' +
+      '</body></html>';
+  }
+  async function verDanfe(n, btn) {
+    if (!n.completa) return feedback('Essa nota ainda só tem o resumo. Dê ciência para a SEFAZ liberar a nota completa; aí o PDF fica disponível.');
+    const txt = btn ? btn.innerHTML : ''; if (btn) { btn.disabled = true; btn.textContent = 'Abrindo…'; }
+    try {
+      const r = n.xml ? [{xml:n.xml}] : await sbGet('nfe_notas?select=xml&chave=eq.' + n.chave);
+      const xml = r && r[0] && r[0].xml; if (!xml) throw Error('sem xml');
+      const html = danfeHtml(xml);
+      let fr = document.getElementById('danfeFr');
+      if (fr) fr.remove();
+      fr = document.createElement('iframe'); fr.id = 'danfeFr'; fr.setAttribute('aria-hidden', 'true');
+      fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+      document.body.appendChild(fr);
+      const w = fr.contentWindow; w.document.open(); w.document.write(html); w.document.close();
+      setTimeout(() => { try { w.focus(); w.print(); } catch (e) { console.warn(e); } }, 250);
+      feedback('Na janela que abriu, escolha "Salvar como PDF" para guardar, ou a impressora para imprimir.');
+    } catch (e) { console.warn(e); feedback('Não consegui abrir o PDF dessa nota agora. Confira a internet e tente de novo.'); }
+    finally { if (btn) { btn.disabled = false; btn.innerHTML = txt; } }
+  }
+  window.MauroDanfe = {danfeHtml, verDanfe};
 
   /* ================= tela Fornecedores ================= */
   const fF = {q:'', vista:'forn'};
