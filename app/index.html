@@ -322,7 +322,7 @@ main iframe.on { visibility:visible; }
         '<form id="nvF" autocomplete="off"><label>E-mail<input id="nvE" name="nv-email-' + Date.now() + '" type="email" autocomplete="off" readonly required></label><label>Senha<input id="nvS" name="nv-senha-' + Date.now() + '" type="password" autocomplete="new-password" readonly required></label>' +
         (erro ? '<div class="err">' + esc(erro) + '</div>' : '') + '<div class="row"><button class="pri" id="nvOk">Entrar</button><button type="button" id="nvX">Fechar</button></div></form>';
       nvp.querySelector('#nvX').onclick = () => { nvp.hidden = true; };
-      nvp.querySelector('#nvG').onclick = entrarGoogle;
+      nvp.querySelector('#nvG').onclick = () => entrarGoogle('pdv');
       for (const i of nvp.querySelectorAll('#nvE, #nvS')) { i.value = ''; const livre = () => i.removeAttribute('readonly'); i.addEventListener('focus', livre); i.addEventListener('pointerdown', livre); }
       setTimeout(() => { for (const i of nvp.querySelectorAll('#nvE, #nvS')) if (i.hasAttribute('readonly')) i.value = ''; }, 300);
       nvp.querySelector('#nvF').onsubmit = async e => {
@@ -343,8 +343,9 @@ main iframe.on { visibility:visible; }
   }
   const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const volta = () => location.origin + location.pathname;
-  async function entrarGoogle() {
+  async function entrarGoogle(alvo) {
     try {
+      localStorage.setItem('mauro.nuvem.alvo', alvo === 'entregas' ? 'entregas' : 'pdv');
       const v = b64u(crypto.getRandomValues(new Uint8Array(48)));
       const ch = b64u(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
       localStorage.setItem('mauro.nuvem.pkce', v);
@@ -358,10 +359,33 @@ main iframe.on { visibility:visible; }
     window.mauroNuvem({st:'sync', msg:''});
     const w = pdvWin(); if (w && w.mauroNuvemAgora) w.mauroNuvemAgora();
   }
+  /* Entrar com Google pedido na aba Entregas (Configurações > Nuvem): troca o código pela sessão aqui
+     e entrega para o sistema de Entregas, que guarda a sessão dele (separada da do PDV). */
+  window.mauroGoogle = alvo => entrarGoogle(alvo);
+  async function voltaEntregas(code, err) {
+    let j = null, erro = '';
+    const v = localStorage.getItem('mauro.nuvem.pkce'); localStorage.removeItem('mauro.nuvem.pkce');
+    if (err) erro = 'O Google não liberou a entrada: ' + err;
+    else try {
+      if (!v) throw Error('Tente entrar com o Google de novo.');
+      const r = await fetch(SB + '/auth/v1/token?grant_type=pkce', {method:'POST', headers:{apikey:KEY, 'Content-Type':'application/json'}, body:JSON.stringify({auth_code:code, code_verifier:v})});
+      j = await r.json().catch(() => ({}));
+      if (!r.ok) throw Error('Não foi possível entrar com o Google. Tente de novo.');
+    } catch (e) { erro = /fetch|network/i.test(e.message) ? 'Sem internet. Tente de novo.' : e.message; }
+    abrirNuvemEntregas();
+    const entrega = (n = 0) => {
+      let w = null; try { w = frames.entregas && frames.entregas.contentWindow; } catch {}
+      if (w && typeof w.mauroEntregasGoogle === 'function') return Promise.resolve(w.mauroEntregasGoogle(j, erro)).then(entAtualiza);
+      if (n < 100) setTimeout(() => entrega(n + 1), 150);
+    };
+    entrega();
+  }
   (async () => {   // voltando do Google
     const u = new URL(location.href), code = u.searchParams.get('code'), err = u.searchParams.get('error_description');
     if (!code && !err) return;
     history.replaceState(null, '', volta() + location.hash);
+    const alvo = localStorage.getItem('mauro.nuvem.alvo'); localStorage.removeItem('mauro.nuvem.alvo');
+    if (alvo === 'entregas') return voltaEntregas(code, err);
     nvp.hidden = false;
     if (err) return painel('O Google não liberou a entrada: ' + err);
     const v = localStorage.getItem('mauro.nuvem.pkce'); localStorage.removeItem('mauro.nuvem.pkce');
