@@ -104,6 +104,16 @@
 .pxok2 svg{width:58px;height:58px}
 @keyframes pxpop{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.pxdot,.pxspin,.pxok2{animation:none}}
+.pxwide{width:min(640px,100%)}
+.pxrow{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+@media (max-width:560px){.pxrow{grid-template-columns:1fr}}
+.pxg{color:#13804e;font-weight:800}.pxr{color:#b3261e;font-weight:800}
+.pxestado{display:flex;gap:.55rem;align-items:center;justify-content:center;border-radius:12px;padding:.55rem .75rem;font-size:.95rem}
+.pxestado.pxon{background:#e8f7ee;color:#0f6a3d}.pxestado.pxoff{background:#fdecea;color:#8a1c14}
+.pxdot2{width:10px;height:10px;border-radius:50%;background:currentColor;flex:none}
+.pxb3{grid-template-columns:1fr 1fr 1.4fr}
+.pxbtns .pxsalva,.pxbtns .pxdesl{border-radius:12px;font-weight:800;min-height:48px;font-size:1rem;cursor:pointer;border:2px solid #172187;background:#fff;color:#172187}
+.pxcfg input[type=file]{padding:.45rem;font-size:.9rem}
 .pxerr{color:#b3261e;font-weight:700;font-size:.9rem;min-height:1.2em}
 @media (max-height:560px){.pxqr{width:min(300px,60vh)}.pxaviso{display:none}}
 `;
@@ -171,8 +181,10 @@
     if (!tela) { tela = D.createElement('div'); tela.id = 'pixTela'; tela.setAttribute('role', 'dialog'); tela.setAttribute('aria-modal', 'true'); tela.setAttribute('aria-label', 'QR code do Pix'); D.body.appendChild(tela);
       tela.addEventListener('click', e => { if (e.target === tela) fechar(); }); }
   }
+  let origem = 'venda';
+  const volta = () => origem === 'venda' && valorPix() > 0 ? abrir() : fechar();
   async function abrir() {
-    const v = valorPix(); if (!(v > 0)) return;
+    const v = valorPix(); if (!(v > 0)) return; origem = 'venda';
     montaTela(); parar();
     if (tela.hidden) ultimoFoco = D.activeElement;
     tela.hidden = false;
@@ -269,7 +281,7 @@
     const o = btn.textContent; btn.textContent = ok ? 'Copiado!' : 'Não deu para copiar'; setTimeout(() => { btn.textContent = o; }, 1800);
   }
   function dados() {
-    const c = ler();
+    const c = ler(); montaTela(); if (tela.hidden) { ultimoFoco = D.activeElement; tela.hidden = false; } parar();
     tela.innerHTML = '<div class="pxbox"><div class="pxtop">' + ICON + 'DADOS DO PIX DESTE APARELHO</div>' +
       '<div class="pxcfg"><label>Chave Pix<input id="pxK" value="' + esc(c.chave) + '" autocomplete="off" placeholder="CNPJ, CPF, e-mail, celular com +55 ou chave aleatória"></label>' +
       '<label>Nome de quem recebe <small style="font-weight:400">(até 25 letras, como no banco)</small><input id="pxN" maxlength="25" value="' + esc(c.nome) + '"></label>' +
@@ -277,16 +289,17 @@
       '<div class="pxerr" id="pxE"></div></div>' +
       '<div class="pxaviso" id="pxAutoSt" style="background:#f3f5fb;border-color:#d5d8e6;color:#1b1e2e">Pix automático do Itaú: conferindo…</div>' +
       '<div class="pxbtns"><button type="button" class="pxvolta">Voltar</button><button type="button" class="pxok">Salvar</button></div>' +
-      '<div class="pxlinks"><button type="button" class="pxpad">Voltar para a chave da loja (CNPJ)</button></div></div>';
-    tela.querySelector('.pxvolta').onclick = abrir;
-    tela.querySelector('.pxpad').onclick = () => { localStorage.removeItem(KEY); abrir(); };
+      '<div class="pxlinks"><button type="button" class="pxitau">Chaves do Itaú (só o dono)</button><button type="button" class="pxpad">Voltar para a chave da loja (CNPJ)</button></div></div>';
+    tela.querySelector('.pxvolta').onclick = volta;
+    tela.querySelector('.pxpad').onclick = () => { localStorage.removeItem(KEY); volta(); };
+    tela.querySelector('.pxitau').onclick = () => chaves();
     tela.querySelector('.pxok').onclick = () => {
       const k = normChave(byId('pxK').value), n = semAcento(byId('pxN').value), ci = semAcento(byId('pxC').value);
       const valida = /^\d{11}$|^\d{14}$/.test(k) || /^\+\d{12,13}$/.test(k) || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(k) || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(k);
       if (!valida) { byId('pxE').textContent = 'Essa chave não parece válida. Use CNPJ, CPF, e-mail, celular com +55 ou a chave aleatória.'; return byId('pxK').focus(); }
       if (!n) { byId('pxE').textContent = 'Escreva o nome de quem recebe.'; return byId('pxN').focus(); }
       if (!ci) { byId('pxE').textContent = 'Escreva a cidade.'; return byId('pxC').focus(); }
-      localStorage.setItem(KEY, JSON.stringify({chave:k, nome:n.toUpperCase(), cidade:ci.toUpperCase()})); abrir();
+      localStorage.setItem(KEY, JSON.stringify({chave:k, nome:n.toUpperCase(), cidade:ci.toUpperCase()})); volta();
     };
     setTimeout(() => byId('pxK').focus(), 0);
     const st = byId('pxAutoSt'), poe = h => { if (st && st.isConnected) st.innerHTML = '<b>Pix automático do Itaú:</b> ' + h; };
@@ -294,14 +307,95 @@
     else chamar('pdv_status', {}, 8000).then(r => {
       localStorage.removeItem(AUTO);
       poe(r.ligado ? '<span style="color:#13804e;font-weight:800">ligado</span>. O QR muda a cada venda e a venda confirma sozinha. Os dados acima ficam só para quando faltar internet.'
-        : 'desligado. Para ligar, o dono cola as chaves do Itaú no painel da loja (Configurações → Pix automático).');
-    }).catch(e => poe(e.motivo === 'desligado' ? 'desligado. Para ligar, o dono cola as chaves do Itaú no painel da loja (Configurações → Pix automático).' : e.motivo === 'sem_acesso' ? 'esta conta da Nuvem não tem acesso.' : e.motivo === 'sem_login' || e.login ? 'entre na Nuvem (botão no topo) para usar.' : 'não deu para conferir agora (sem resposta da loja online).'));
+        : 'desligado. Para ligar, toque em <b>Chaves do Itaú</b> (só o dono).');
+    }).catch(e => poe(e.motivo === 'desligado' ? 'desligado. Para ligar, toque em <b>Chaves do Itaú</b> (só o dono).' : e.motivo === 'sem_acesso' ? 'esta conta da Nuvem não tem acesso.' : e.motivo === 'sem_login' || e.login ? 'entre na Nuvem (botão no topo) para usar.' : 'não deu para conferir agora (sem resposta da loja online).'));
   }
+
+  /* ---------- chaves do Itaú (só o dono): vão cifradas para o servidor da loja e valem para o PDV e o site ---------- */
+  async function adm(body) {
+    if (typeof W.mauroNuvemToken !== 'function') throw Object.assign(Error('sem_login'), {motivo:'sem_login'});
+    const t = await W.mauroNuvemToken();
+    const r = await fetch(W.mauroPixFn || FN, {method:'POST', headers:{'Content-Type':'application/json', apikey:PUB, Authorization:'Bearer ' + t}, body:JSON.stringify(body)});
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 403) {
+      const temCodigo = typeof W.mauroNuvemCodigo === 'function' && await W.mauroNuvemCodigo().catch(() => false);
+      throw Object.assign(Error('dono'), {motivo: temCodigo ? 'codigo' : 'dono'});
+    }
+    if (!r.ok || (j && j.error)) throw Object.assign(Error(j.error || 'rede'), {motivo:'rede', msg:j.error});
+    return j;
+  }
+  const lerArq = f => new Promise((ok, no) => { if (!f) return ok(''); if (f.size > 20000) return no(Object.assign(Error('grande'), {msg:'Arquivo grande demais.'}));
+    const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(Object.assign(Error('ler'), {msg:'Não consegui ler o arquivo.'})); r.readAsText(f); });
+  let itauSt = null;
+  async function chaves(msg, ruim) {
+    montaTela(); if (tela.hidden) { ultimoFoco = D.activeElement; tela.hidden = false; } parar();
+    const topo = '<div class="pxtop">' + ICON + 'PIX AUTOMÁTICO DO ITAÚ</div>';
+    const caixa = h => { tela.innerHTML = '<div class="pxbox pxwide">' + topo + h + '</div>'; const v = tela.querySelector('.pxvolta'); if (v) v.onclick = dados; };
+    const voltar = '<div class="pxbtns" style="grid-template-columns:1fr"><button type="button" class="pxvolta">Voltar</button></div>';
+    if (!itauSt) {
+      caixa('<div class="pxqr pxload" style="width:90px;border:0"><span class="pxspin"></span></div><div class="pxquem">Conferindo o login do dono…</div>' + voltar);
+      try { itauSt = await adm({action:'status'}); }
+      catch (e) {
+        if (e.motivo === 'codigo') return pedeCodigo();
+        return caixa('<div class="pxaviso">' + (e.motivo === 'dono' ? '<b>Só o dono pode mexer nas chaves do Itaú.</b> Entre na Nuvem (botão no topo) com a conta de administrador da loja.'
+          : e.motivo === 'sem_login' || e.login ? '<b>Entre na Nuvem</b> (botão no topo) com a conta do dono para colar as chaves.' : 'Sem resposta do servidor da loja. Confira a internet e tente de novo.') + '</div>' + voltar);
+      }
+    }
+    const s = itauSt, ok = v => v ? '<span class="pxg">guardado ✓</span>' : '<span class="pxr">falta</span>';
+    caixa('<div class="pxestado ' + (s.ligado ? 'pxon' : 'pxoff') + '"><span class="pxdot2"></span>' + (s.ligado ? '<b>Ligado</b> no PDV e no site.' : '<b>Desligado.</b> O PDV usa o QR fixo e o site recebe Pix na entrega.') + '</div>' +
+      (msg ? '<div class="' + (ruim ? 'pxerr' : 'pxquem') + '" style="text-align:left">' + esc(msg) + '</div>' : '') +
+      '<div class="pxcfg">' +
+      '<div class="pxrow"><label>Código de cliente (Client ID) ' + ok(s.client_id) + '<input id="ixCid" autocomplete="off" placeholder="' + (s.client_id ? 'deixe vazio para manter' : 'enviado pelo Itaú') + '"></label>' +
+      '<label>Senha da API (Client Secret) ' + ok(s.client_secret) + '<input id="ixSec" type="password" autocomplete="new-password" placeholder="' + (s.client_secret ? 'deixe vazio para manter' : 'enviada pelo Itaú') + '"></label></div>' +
+      '<label>Chave Pix da loja (a que recebe)<input id="ixChave" autocomplete="off" value="' + esc(s.chave || ler().chave) + '"></label>' +
+      '<div class="pxrow"><label>Certificado (.crt ou .pem) ' + ok(s.cert) + '<input id="ixCert" type="file" accept=".crt,.pem,.cer,.txt"></label>' +
+      '<label>Chave do certificado (.key) ' + ok(s.key) + '<input id="ixKey" type="file" accept=".key,.pem,.txt"></label></div>' +
+      '</div>' +
+      '<div class="pxquem" style="text-align:left">Fica guardado cifrado no servidor da loja e vale também para o site. Ninguém consegue ver de novo, nem aqui nem no painel.</div>' +
+      (s.ultimo_erro ? '<div class="pxquem" style="text-align:left">Último aviso do servidor: ' + esc(s.ultimo_erro) + '</div>' : '') +
+      '<div class="pxbtns pxb3"><button type="button" class="pxvolta">Voltar</button><button type="button" class="pxsalva">Salvar</button>' +
+      (s.ligado ? '<button type="button" class="pxdesl">Desligar</button>' : '<button type="button" class="pxok">Testar e ligar</button>') + '</div>');
+    const acao = async (b, fn) => { b.disabled = true; let m = '', bad = false;
+      try { m = await fn(); } catch (e) { if (e.motivo === 'codigo') return pedeCodigo(); m = e.msg || (e.motivo === 'dono' ? 'Só o dono pode mexer nas chaves.' : 'Sem resposta do servidor. Tente de novo.'); bad = true; }
+      localStorage.removeItem(AUTO); chaves(m, bad); };
+    tela.querySelector('.pxsalva').onclick = e => acao(e.currentTarget, async () => {
+      itauSt = await adm({action:'salvar', client_id:byId('ixCid').value, client_secret:byId('ixSec').value, chave:normChave(byId('ixChave').value),
+        cert:await lerArq(byId('ixCert').files[0]), key:await lerArq(byId('ixKey').files[0])});
+      return 'Guardado. Agora toque em "Testar e ligar".'; });
+    const t = tela.querySelector('.pxok'); if (t) t.onclick = e => acao(e.currentTarget, async () => { const r = await adm({action:'testar'}); itauSt = r; if (!r.ok) throw Object.assign(Error('t'), {msg:r.msg}); return r.msg; });
+    const d = tela.querySelector('.pxdesl'); if (d) d.onclick = e => acao(e.currentTarget, async () => { itauSt = await adm({action:'desligar'}); return 'Pix automático desligado (PDV e site).'; });
+  }
+  function pedeCodigo(erro) {
+    tela.innerHTML = '<div class="pxbox"><div class="pxtop">' + ICON + 'CÓDIGO DO CELULAR</div>' +
+      '<div class="pxquem">Por segurança, digite o código de 6 números do aplicativo autenticador do seu celular (Mauro Rações).</div>' +
+      '<div class="pxcfg"><input id="ixCod" inputmode="numeric" maxlength="6" autocomplete="one-time-code" style="text-align:center;font-size:1.6rem;letter-spacing:.3em"></div>' +
+      '<div class="pxerr">' + (erro ? esc(erro) : '') + '</div>' +
+      '<div class="pxbtns"><button type="button" class="pxvolta">Voltar</button><button type="button" class="pxok">Continuar</button></div></div>';
+    tela.querySelector('.pxvolta').onclick = dados;
+    tela.querySelector('.pxok').onclick = async e => {
+      const c = byId('ixCod').value.replace(/\D/g, ''); if (c.length !== 6) return pedeCodigo('Digite os 6 números.');
+      e.currentTarget.disabled = true;
+      try { if (!await W.mauroNuvemCodigo(c)) throw Error('x'); itauSt = null; chaves(); }
+      catch (er) { pedeCodigo(er.codigo ? 'Código errado ou vencido. Tente de novo.' : 'Não deu para conferir o código agora.'); }
+    };
+    setTimeout(() => byId('ixCod') && byId('ixCod').focus(), 0);
+  }
+  /* Configurações do PDV: quadro "Pix no caixa" com os dois atalhos */
+  function cfgBox() {
+    const f = byId('cfgForm'); if (!f || byId('pxCfgBox')) return;
+    const fs = D.createElement('fieldset'); fs.className = 'part'; fs.id = 'pxCfgBox';
+    fs.innerHTML = '<legend>Pix no caixa (QR code)</legend><p class="hint" style="margin-top:0">O QR code aparece em Vender quando a forma é Pix. Com o Pix automático do Itaú ligado, a venda confirma sozinha quando o Pix cai.</p>' +
+      '<div style="display:flex;gap:.5rem;flex-wrap:wrap"><button type="button" class="mini" id="pxCfgDados">Dados do QR fixo</button><button type="button" class="mini primary" id="pxCfgItau">Chaves do Itaú (Pix automático)</button></div>';
+    const alvo = f.children[2]; f.insertBefore(fs, alvo || null);
+    byId('pxCfgDados').onclick = () => { origem = 'cfg'; dados(); };
+    byId('pxCfgItau').onclick = () => { origem = 'cfg'; itauSt = null; chaves(); };
+  }
+  const tabCfg = byId('tab-cfg'); if (tabCfg) { new MutationObserver(cfgBox).observe(tabCfg, {childList:true}); cfgBox(); }
   /* teclado: Esc fecha; F9 com a tela aberta confirma (só fora dos campos de digitar) */
   W.addEventListener('keydown', e => {
     if (!tela || tela.hidden) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); fechar(); }
-    else if (e.key === 'F9') { e.preventDefault(); e.stopImmediatePropagation(); const ok = tela.querySelector('.pxok'); if (ok) ok.click(); }
+    else if (e.key === 'F9') { e.preventDefault(); e.stopImmediatePropagation(); const ok = !tela.querySelector('.pxcfg') && tela.querySelector('.pxok'); if (ok) ok.click(); }
     else if (/^F\d+$/.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
   refresh();
