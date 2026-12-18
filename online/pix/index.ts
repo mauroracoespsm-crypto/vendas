@@ -2,6 +2,7 @@
 // Cliente (site): 'criar' gera o QR code do pedido (valor exato) e 'conferir' pergunta se já caiu.
 // Itaú (webhook): POST em /functions/v1/pix/wh/<chave secreta>/pix avisa que um Pix caiu; a função
 //   não confia no aviso: pergunta ao Itaú (pix_conferir) antes de marcar o pedido como pago.
+// PDV (balcão, login da Nuvem do PDV): 'pdv_status', 'pdv_criar' {valor, ref}, 'pdv_conferir' {txid} (migration 018).
 // Dono (painel, admin logado): 'status', 'salvar' (credenciais vão para o Vault), 'testar' (liga), 'desligar', 'apagar'.
 // Nada de segredo volta para o navegador.
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
@@ -79,7 +80,8 @@ Deno.serve(async (req) => {
       for (const p of lista) {
         const txid = clean(p?.txid, 35);
         if (!/^[A-Za-z0-9]{26,35}$/.test(txid)) continue;
-        const { data, error } = await sb.rpc('pix_conferir', { p_txid: txid, p_force: true });
+        const pdv = txid.startsWith('MP');  // cobrança do PDV (balcão, migration 018)
+        const { data, error } = pdv ? await sb.rpc('pix_pdv_check', { p_txid: txid, p_force: true }) : await sb.rpc('pix_conferir', { p_txid: txid, p_force: true });
         if (error) console.error('webhook pix_conferir', error.message);
         else log('webhook', { txid, status: data?.status });
       }
@@ -104,6 +106,22 @@ Deno.serve(async (req) => {
       if (act === 'criar' && data?.txid) log('pix_criado', { n });
       if (data?.paid) log('pix_pago', { n });
       return json(data);
+    }
+
+    // ---------- PDV (balcão): só quem entrou na Nuvem do PDV (pdv_membros) ----------
+    if (act === 'pdv_status' || act === 'pdv_criar' || act === 'pdv_conferir') {
+      const u = await userOf(req);
+      if (!u.id) return json({ error: 'sem_login' }, 401);
+      const lim = act === 'pdv_criar' ? await allowed('pxp:' + u.id, 120, 3600) : await allowed('pxpc:' + u.id, 2400, 3600);
+      if (!lim) return json({ error: 'muitas' }, 429);
+      let r;
+      if (act === 'pdv_status') r = await sb.rpc('pix_pdv_status', { p_uid: u.id });
+      else if (act === 'pdv_criar') r = await sb.rpc('pix_pdv_criar', { p_uid: u.id, p_valor: Number(body.valor), p_ref: clean(body.ref, 40) });
+      else r = await sb.rpc('pix_pdv_conferir', { p_uid: u.id, p_txid: clean(body.txid, 35) });
+      if (r.error) { console.error(act, r.error.message); return json({ error: 'banco' }, 500); }
+      if (act === 'pdv_criar' && r.data?.txid) log('pix_pdv_criado');
+      if (act === 'pdv_conferir' && r.data?.paid) log('pix_pdv_pago');
+      return json(r.data);
     }
 
     // ---------- dono ----------
