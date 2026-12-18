@@ -842,6 +842,199 @@ $('mfaArea') && $('mfaArea').addEventListener('click', async e => {
 });
 """)
 
+# ======================= PIX AUTOMÁTICO (API Pix do Itaú; migration 017 + função "pix") =======================
+# Liga quando o dono salva as credenciais e clica em "Ligar" no painel (settings.data.pixAuto = true).
+# Desligado, o site fica igual a antes (Pix pago na entrega/retirada).
+QRLIB = open(os.path.join(ROOT, 'assets', 'qrcode.min.js'), encoding='utf-8').read().strip()
+rep('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>\n',
+    '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>\n<script>' + QRLIB + '</script>\n')
+# formas de pagamento em lista (com explicação curta embaixo de cada uma)
+PIXIC = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="#32bcad" d="M12 2.5l4.2 4.2-2.1 2.1L12 6.7 9.9 8.8 7.8 6.7zM2.5 12l4.2-4.2 2.1 2.1L6.7 12l2.1 2.1-2.1 2.1zM21.5 12l-4.2 4.2-2.1-2.1 2.1-2.1-2.1-2.1 2.1-2.1zM12 21.5l-4.2-4.2 2.1-2.1 2.1 2.1 2.1-2.1 2.1 2.1zM12 9.9l2.1 2.1-2.1 2.1L9.9 12z"/></svg>'
+rep("""        <div class="chips">
+          <label><input type="radio" name="pay" value="Pix" checked>Pix</label>
+          <label><input type="radio" name="pay" value="Cartão na entrega">Cartão na entrega</label>
+          <label><input type="radio" name="pay" value="Dinheiro">Dinheiro</label>
+        </div>""", """        <div class="paylist">
+          <label class="payop"><input type="radio" name="pay" value="Pix" checked><span class="pi">""" + PIXIC + """</span><span class="pt"><b>Pix</b><small class="pxon">Pague agora pelo site. Aprovação na hora.</small><small class="pxoff">Pague com Pix na entrega ou na retirada.</small></span><span class="ptag pxon">Mais rápido</span></label>
+          <label class="payop"><input type="radio" name="pay" value="Cartão na entrega"><span class="pi"><span data-ic="card"></span></span><span class="pt"><b>Cartão na entrega</b><small>Crédito ou débito na maquininha, quando receber.</small></span></label>
+          <label class="payop"><input type="radio" name="pay" value="Dinheiro"><span class="pi"><span data-ic="cash"></span></span><span class="pt"><b>Dinheiro</b><small>Se precisar, a gente leva troco.</small></span></label>
+        </div>""")
+rep("const ICONS = {\n", """const ICONS = {
+  card:'<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6 15h4"/>',
+  cash:'<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>',
+""")
+rep("</style>", """.paylist{display:grid;gap:.55rem;margin-top:.4rem}
+.payop{display:flex;align-items:center;gap:.75rem;border:1.5px solid var(--line);border-radius:1rem;padding:.75rem .85rem;background:#fff;cursor:pointer;margin:0;position:relative;font-weight:500}
+.payop input{position:absolute;opacity:0;pointer-events:none}
+.payop:has(input:checked){border-color:var(--blue);background:#f7f8ff;box-shadow:0 0 0 3px rgba(23,33,135,.12)}
+.payop:has(input:focus-visible){outline:2px solid var(--blue);outline-offset:2px}
+.payop .pi{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:#eef0fb;color:var(--blue);flex:none}
+.payop .pi svg{width:24px;height:24px}
+.payop .pt{display:grid;gap:.1rem;min-width:0}.payop .pt b{color:var(--ink);font-size:1rem}.payop .pt small{color:var(--muted);font-size:.84rem;line-height:1.25}
+.payop::after{content:'';margin-left:auto;width:20px;height:20px;border-radius:50%;border:2px solid #b6bdd0;flex:none;box-sizing:border-box}
+.payop:has(input:checked)::after{border:6px solid var(--blue)}
+.payop .ptag{position:absolute;top:-.6rem;right:.8rem;background:var(--yellow);color:var(--ink);font-size:.72rem;font-weight:800;padding:.1rem .5rem;border-radius:99px}
+body:not(.pixauto) .pxon,body.pixauto .pxoff{display:none}
+#pixDlg{padding:0;border:0;border-radius:1.4rem}
+.pixwrap{padding:1.2rem 1.2rem 1.4rem;text-align:center;position:relative}
+.pixwrap h2{margin:.2rem 0 .1rem;font-size:1.35rem}.pixwrap .muted{margin:.2rem 0}
+.pixx{position:absolute;top:.6rem;right:.6rem;width:38px;height:38px;border-radius:50%;padding:0;font-size:1.4rem;line-height:1}
+.pxpill{display:inline-flex;align-items:center;gap:.5rem;background:#fff6d6;color:#7a5b00;font-weight:700;padding:.35rem .8rem;border-radius:99px;font-size:.9rem;margin:.5rem 0}
+.pxpill i{width:13px;height:13px;border-radius:50%;border:2.5px solid #d9b200;border-top-color:transparent;display:inline-block;animation:pxspin 1s linear infinite}
+@keyframes pxspin{to{transform:rotate(360deg)}}
+.pxqr{background:#fff;border-radius:1.1rem;padding:.7rem;box-shadow:0 6px 22px rgba(22,32,66,.1);margin:.5rem auto;width:min(230px,70vw)}
+.pxqr svg{display:block;width:100%;height:auto}
+.pxval{font-size:1.8rem;font-weight:900;color:var(--blue);margin:.15rem 0}
+.pxtimer{color:var(--muted);font-size:.9rem}
+.pxcola{display:block;width:100%;box-sizing:border-box;background:#fff;border:1.5px dashed #b6bdd0;border-radius:.8rem;padding:.55rem .7rem;font-family:ui-monospace,monospace;font-size:.78rem;color:var(--muted);margin:.6rem 0 .2rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left}
+.pxsteps{text-align:left;background:#f7f8fc;border-radius:1rem;padding:.7rem 1rem .7rem 2rem;margin:.8rem 0 0;font-size:.93rem}
+.pxsteps li{margin:.25rem 0}
+.pxok{width:96px;height:96px;border-radius:50%;background:var(--green);display:grid;place-items:center;margin:1rem auto .5rem;box-shadow:0 0 0 12px rgba(20,97,61,.12)}
+.pxok svg{width:56px;height:56px;color:#fff}
+.pxbtns{display:grid;gap:.5rem;margin-top:.7rem}
+.pxbtns button{width:100%}
+</style>""")
+rep('<dialog id="done"', """<dialog id="pixDlg" aria-labelledby="pixTitle"><div class="pixwrap"><button type="button" class="pixx" data-close aria-label="Fechar">×</button><div id="pixBody"></div></div></dialog>
+<dialog id="done\"""")
+# liga/desliga a aparência do Pix automático quando a configuração da loja chega
+rep("  cfg = Object.assign(defaultCfg(), s.data.data || {});\n", "  cfg = Object.assign(defaultCfg(), s.data.data || {});\n  document.body.classList.toggle('pixauto', !!cfg.pixAuto);\n")
+# pedido com Pix (e Pix automático ligado): abre a tela do Pix em vez do 'pedido recebido'
+rep("  coDone = true; go('#/'); showDone(order);\n});", "  coDone = true; go('#/'); if (pixWaiting(order)) openPix(order, true); else showDone(order);\n});")
+# Meus pedidos: botão para pagar um Pix que ficou pendente
+rep("""<div class="lo-act" style="margin-top:.8rem">' + (canConfirm(o) ?""", """<div class="lo-act" style="margin-top:.8rem">' + (pixWaiting(o) ? '<button type="button" class="accent hasic" data-pixpay>' + PIXIC + 'Pagar com Pix</button>' : '') + (canConfirm(o) ?""")
+rep("""$('myList').addEventListener('click', async e => {""", """$('myList').addEventListener('click', async e => {
+  if (e.target.closest('[data-pixpay]')) { const o = mine.orders.find(x => x.n === +e.target.closest('[data-n]').dataset.n); if (o) openPix(o); return; }""")
+rep("""/* ===== AÇÕES DO PAINEL NO SERVIDOR ===== */
+function freshData() {}""", """/* ===== AÇÕES DO PAINEL NO SERVIDOR ===== */
+function freshData() {}
+/* ===== PIX AUTOMÁTICO ===== */
+const PIXIC = '""" + PIXIC.replace("'", "\\'") + """';
+const pixWaiting = o => !!(o && cfg.pixAuto && o.pay === 'Pix' && o.paySt === 'aguardando' && o.status !== 'cancelado');
+async function pixFn(body) {
+  const h = {'Content-Type':'application/json', apikey:SB_KEY};
+  try { const {data:{session}} = await sb.auth.getSession(); if (session) h.Authorization = 'Bearer ' + session.access_token; } catch {}
+  try {
+    const r = await fetch(SB_URL + '/functions/v1/pix', {method:'POST', headers:h, body:JSON.stringify(body)});
+    let d = {}; try { d = await r.json(); } catch {}
+    if (!r.ok && !d.error) d.error = 'Não foi possível falar com a loja agora. Tente de novo.';
+    return d;
+  } catch { return {error:'Sem conexão com a internet. Confira e tente de novo.'}; }
+}
+function qrSvg(text) {
+  const q = qrcode(0, 'M'); q.addData(text); q.make();
+  return q.createSvgTag({cellSize:4, margin:2, scalable:true});
+}
+let pix = null;
+function pixStop() { if (pix) { clearInterval(pix.poll); clearInterval(pix.tick); pix = null; } }
+function pixPaid(o) {
+  pixStop();
+  const first = (o.cust && o.cust.nome || '').split(' ')[0];
+  $('pixBody').innerHTML = '<div class="pxok">' + ic('ok') + '</div><h2 id="pixTitle">Pagamento aprovado!</h2>' +
+    '<p class="muted">Pedido nº ' + pad(o.n) + ' · Pix de <b>' + brl(o.payment ? o.payment.amount : o.total) + '</b> recebido.</p>' +
+    '<p class="muted">' + (first ? 'Obrigado, ' + esc(first) + '! ' : '') + (o.mode === 'entrega' ? 'Já vamos separar e entregar.' : 'Avisamos quando estiver pronto para retirar.') + '</p>' +
+    '<div style="margin-top:.8rem;text-align:left">' + orderHTML(o) + '</div>' +
+    '<div class="pxbtns"><button type="button" class="primary" data-pxmy>Acompanhar em Meus pedidos</button></div>';
+  paintIcons($('pixBody')); sound('ok'); FX.party($('pixDlg'));
+}
+function pixError(o, msg) {
+  pixStop();
+  $('pixBody').innerHTML = '<h2 id="pixTitle">Pedido nº ' + pad(o.n) + ' recebido</h2><p class="err" style="margin:.8rem 0">' + esc(msg) + '</p>' +
+    '<div class="pxbtns"><button type="button" class="accent" data-pxretry>Tentar de novo</button><button type="button" data-pxmy>Ver em Meus pedidos</button></div>';
+}
+async function openPix(o, fresh) {
+  pixStop();
+  const n = o.n;
+  $('pixBody').innerHTML = '<h2 id="pixTitle">' + (fresh ? 'Pedido nº ' + pad(n) + ' recebido!' : 'Pagar o pedido nº ' + pad(n)) + '</h2><p class="muted">Gerando o seu Pix…</p><div class="pxqr" style="height:200px"></div>';
+  $('pixDlg').dataset.n = n;
+  if (!$('pixDlg').open) $('pixDlg').showModal();
+  if (fresh) { sound('ok'); }
+  const r = await pixFn({action:'criar', token:devToken, n});
+  if (+$('pixDlg').dataset.n !== n || !$('pixDlg').open) return;
+  if (r.paid) { await refreshMine(); return pixPaid(mine.orders.find(x => x.n === n) || o); }
+  if (r.error || !r.emv) return pixError(o, r.error || 'Não foi possível gerar o Pix agora.');
+  $('pixBody').innerHTML = '<h2 id="pixTitle">' + (fresh ? 'Pedido nº ' + pad(n) + ' recebido!' : 'Pedido nº ' + pad(n)) + '</h2>' +
+    '<p class="muted">Pague com Pix para confirmar.</p><span class="pxpill" role="status"><i></i>Aguardando pagamento…</span>' +
+    '<div class="pxqr" aria-label="QR code do Pix">' + qrSvg(r.emv) + '</div>' +
+    '<div class="pxval">' + brl(r.valor) + '</div><div class="pxtimer" id="pxTimer"></div>' +
+    '<code class="pxcola" title="Código Pix Copia e Cola">' + esc(r.emv) + '</code>' +
+    '<div class="pxbtns"><button type="button" class="accent big" data-pxcopy>Copiar código Pix</button></div>' +
+    '<ol class="pxsteps"><li>Abra o app do seu banco e escolha <b>Pix</b>.</li><li>Leia o QR code ou use <b>Pix Copia e Cola</b>.</li><li>Pronto! Esta tela muda sozinha quando o pagamento cair.</li></ol>';
+  $('pixBody').dataset.emv = r.emv;
+  const exp = new Date(r.expira).getTime();
+  const tick = () => { const s = Math.max(0, Math.round((exp - Date.now()) / 1000)); const el = $('pxTimer'); if (!el) return;
+    el.innerHTML = s > 0 ? 'O código vale por <b>' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + '</b>' : 'Este código venceu. <a href="#" data-pxretry>Gerar outro</a>'; };
+  let busy = false, tries = 0;
+  pix = {n, tick:setInterval(tick, 1000), poll:setInterval(async () => {
+    if (busy || document.hidden) return; busy = true; tries++;
+    try {
+      const c = await pixFn({action:'conferir', token:devToken, n});
+      if (c.paid && pix && pix.n === n) { if (c.order) mergeOrder(c.order); await refreshMine(); renderHello(); if (page === 'my') renderMy(); pixPaid(c.order || mine.orders.find(x => x.n === n) || o); }
+    } finally { busy = false; }
+    if (tries > 900 && pix) clearInterval(pix.poll);
+  }, 4000)};
+  tick();
+}
+$('pixDlg').addEventListener('close', pixStop);
+$('pixDlg').addEventListener('click', async e => {
+  if (e.target.closest('[data-pxcopy]')) {
+    const b = e.target.closest('[data-pxcopy]'), t = $('pixBody').dataset.emv || '';
+    try { await navigator.clipboard.writeText(t); } catch { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch {} ta.remove(); }
+    b.textContent = 'Código copiado! Cole no app do banco'; sound('add'); setTimeout(() => { if (b.isConnected) b.textContent = 'Copiar código Pix'; }, 3500);
+  } else if (e.target.closest('[data-pxretry]')) { e.preventDefault(); const o = mine.orders.find(x => x.n === +$('pixDlg').dataset.n); if (o) openPix(o); }
+  else if (e.target.closest('[data-pxmy]')) { $('pixDlg').close(); go('#/pedidos'); }
+});
+/* painel: credenciais do Pix do Itaú */
+async function pixAdm(body) {
+  const h = {'Content-Type':'application/json', apikey:SB_KEY};
+  const {data:{session}} = await sb.auth.getSession(); if (session) h.Authorization = 'Bearer ' + session.access_token;
+  const r = await fetch(SB_URL + '/functions/v1/pix', {method:'POST', headers:h, body:JSON.stringify(body)});
+  let d = {}; try { d = await r.json(); } catch {}
+  if (!r.ok) throw new Error(d.error || 'Não foi possível falar com o servidor.');
+  return d;
+}
+let pixSt = null;
+async function renderPixAdm(msg, bad) {
+  const el = $('pixAdmArea'); if (!el || !sb) return;
+  if (!pixSt) { el.innerHTML = '<p class="hint">Carregando…</p>'; try { pixSt = await pixAdm({action:'status'}); } catch (err) { el.innerHTML = '<p class="err">' + esc(err.message) + '</p>'; return; } }
+  const s = pixSt, ok = v => v ? '<b style="color:var(--green)">guardado ✓</b>' : '<b style="color:var(--red)">falta</b>';
+  el.innerHTML = '<p>' + (s.ligado ? '<b style="color:var(--green)">● Ligado.</b> Pedidos com Pix mostram o QR code na hora e ficam "Pago" sozinhos.' : '<b style="color:var(--red)">● Desligado.</b> Pix é pago na entrega ou na retirada, e você confirma à mão.') + '</p>' +
+    (msg ? '<p class="' + (bad ? 'err' : 'hint') + '">' + esc(msg) + '</p>' : '') +
+    '<div class="row2"><label>Código de cliente (Client ID) ' + ok(s.client_id) + '<input id="pxCid" autocomplete="off" placeholder="' + (s.client_id ? 'deixe vazio para manter' : 'enviado pelo Itaú') + '"></label>' +
+    '<label>Senha da API (Client Secret) ' + ok(s.client_secret) + '<input id="pxSec" type="password" autocomplete="new-password" placeholder="' + (s.client_secret ? 'deixe vazio para manter' : 'enviada pelo Itaú') + '"></label></div>' +
+    '<label>Chave Pix da loja (a que recebe)<input id="pxChave" autocomplete="off" value="' + esc(s.chave || '') + '" placeholder="CNPJ, e-mail, telefone ou chave aleatória"></label>' +
+    '<div class="row2"><label>Certificado (.crt ou .pem) ' + ok(s.cert) + '<input id="pxCert" type="file" accept=".crt,.pem,.cer,.txt"></label>' +
+    '<label>Chave do certificado (.key) ' + ok(s.key) + '<input id="pxKey" type="file" accept=".key,.pem,.txt"></label></div>' +
+    '<details style="margin-top:.4rem"><summary class="hint">Avançado</summary><label>Endereço da API Pix<input id="pxApi" autocomplete="off" value="' + esc(s.api_url || '') + '"></label></details>' +
+    (s.ultimo_erro ? '<p class="hint">Último aviso do servidor: ' + esc(s.ultimo_erro) + '</p>' : '') +
+    '<div class="lo-act" style="margin-top:.6rem"><button type="button" class="mini" data-px="salvar">Salvar</button>' +
+    (s.ligado ? '<button type="button" class="mini ghost" data-px="desligar">Desligar</button>' : '<button type="button" class="mini primary" data-px="testar">Testar e ligar</button>') + '</div>';
+}
+const readTxt = f => new Promise((res, rej) => { if (!f) return res(''); if (f.size > 20000) return rej(new Error('Arquivo grande demais.')); const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(new Error('Não consegui ler o arquivo.')); r.readAsText(f); });
+$('pixAdmArea') && $('pixAdmArea').addEventListener('click', async e => {
+  const b = e.target.closest('[data-px]'); if (!b) return; const a = b.dataset.px;
+  b.disabled = true; let msg = '', bad = false;
+  try {
+    if (a === 'salvar') {
+      pixSt = await pixAdm({action:'salvar', client_id:$('pxCid').value, client_secret:$('pxSec').value, chave:$('pxChave').value,
+        cert:await readTxt($('pxCert').files[0]), key:await readTxt($('pxKey').files[0]), api_url:$('pxApi') ? $('pxApi').value : ''});
+      msg = 'Guardado. Agora clique em "Testar e ligar".';
+    } else if (a === 'testar') { const r = await pixAdm({action:'testar'}); pixSt = r; msg = r.msg; bad = !r.ok; }
+    else if (a === 'desligar') { pixSt = await pixAdm({action:'desligar'}); msg = 'Pix automático desligado.'; }
+    cfg.pixAuto = !!pixSt.ligado; document.body.classList.toggle('pixauto', !!cfg.pixAuto);
+  } catch (err) { msg = err.message; bad = true; }
+  finally { b.disabled = false; renderPixAdm(msg, bad); }
+});
+""")
+rep("""fillCfg(); if (typeof renderMfa === 'function') renderMfa(); }""", """fillCfg(); if (typeof renderMfa === 'function') renderMfa(); if (typeof renderPixAdm === 'function') { pixSt = null; renderPixAdm(); } }""")
+rep("""        <fieldset class="part" style="grid-column:1/-1">
+          <legend>Backup</legend>""", """        <fieldset class="part" style="grid-column:1/-1" id="pixAdmBox">
+          <legend>Pix automático (Itaú)</legend>
+          <p class="hint" style="margin-top:0">Cada pedido pago com Pix ganha um QR code com o valor exato. O dinheiro cai direto na conta Itaú da loja e o pedido fica "Pago" sozinho. Os dados abaixo vêm do Itaú (API Pix) e ficam guardados cifrados no servidor: nem o site nem este painel mostram de novo.</p>
+          <div id="pixAdmArea"></div>
+        </fieldset>
+        <fieldset class="part" style="grid-column:1/-1">
+          <legend>Backup</legend>""")
+
 s=open(os.path.join(ROOT, 'assets', 'Entregas.html'),encoding='utf-8').read()
 imgs=re.findall(r'data:image/png;base64,([A-Za-z0-9+/=]+)',s)
 t=t.replace('%%LOGOIMG%%','<img src="data:image/png;base64,'+imgs[1]+'" alt="">').replace('%%FAV%%',imgs[0]).replace('%%LOGO%%',imgs[1])
