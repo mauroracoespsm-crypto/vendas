@@ -869,6 +869,15 @@
     const t = await window.mauroNuvemToken();
     const r = await fetch(NFE_URL, {method:'POST', headers:{apikey:NFE_KEY, Authorization:'Bearer ' + t, 'Content-Type':'application/json'}, body:JSON.stringify(body)});
     if (r.status === 401) throw Object.assign(Error('negado'), {negado:true});
+    // dono com o código do celular ligado: pede os 6 números uma vez e tenta de novo (a sessão fica liberada)
+    if (r.status === 403 && !body._codigo && typeof window.mauroNuvemCodigo === 'function' && await window.mauroNuvemCodigo().catch(() => false)) {
+      const code = (prompt('Por segurança, digite o código de 6 números do aplicativo autenticador do seu celular (Mauro Rações):') || '').replace(/\D/g, '');
+      if (code.length !== 6) throw Object.assign(Error('negado'), {negado:true});
+      let ok = false;
+      try { ok = await window.mauroNuvemCodigo(code); } catch (e) { if (e.codigo) { feedback('Código errado ou vencido. Tente de novo.', true); throw Object.assign(Error('negado'), {negado:true}); } throw e; }
+      if (!ok) throw Object.assign(Error('negado'), {negado:true});
+      return nfeApi({...body, _codigo:true});
+    }
     if (!r.ok) throw Error('rede');
     return r.json();
   }

@@ -361,6 +361,23 @@
   addEventListener('storage', e => { if (e.key === SESS) agenda(200); });
   window.mauroNuvemAgora = () => agenda(50);
   window.mauroNuvemToken = token; // usado pela tela Certificado digital (boletos.js)
+  /* código de 6 números do celular (verificação em duas etapas do dono): troca a sessão por uma de nível aal2.
+     Pedido só quando o servidor responde que falta o código (funções de dono, como o certificado digital). */
+  window.mauroNuvemCodigo = async code => {
+    const h = async () => ({apikey:KEY, Authorization:'Bearer ' + await token(), 'Content-Type':'application/json'});
+    const u = await fetch(SB + '/auth/v1/user', {headers:await h()});
+    if (!u.ok) throw Error('rede');
+    const f = ((await u.json()).factors || []).find(x => x.factor_type === 'totp' && x.status === 'verified');
+    if (!f || !code) return !!f; // sem código: só responde se esta conta tem o código ligado
+    const c = await fetch(SB + '/auth/v1/factors/' + f.id + '/challenge', {method:'POST', headers:await h(), body:'{}'});
+    if (!c.ok) throw Error('rede');
+    const ch = await c.json();
+    const v = await fetch(SB + '/auth/v1/factors/' + f.id + '/verify', {method:'POST', headers:await h(), body:JSON.stringify({challenge_id:ch.id, code})});
+    if (!v.ok) throw Object.assign(Error('codigo'), {codigo:true});
+    const j = await v.json(), s = sess() || {};
+    localStorage.setItem(SESS, JSON.stringify({access_token:j.access_token, refresh_token:j.refresh_token, expires_at:j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600), email:(j.user && j.user.email) || s.email}));
+    return true;
+  };
   window.mauroNuvemSair = async () => { localStorage.removeItem(SESS); resetShadow(); await flushShadow().catch(() => {}); status('off', 'Desconectado.'); };
   window.mauroNuvemDebug = {merge3, canon, diffKind, get shadow() { return shadow; }, get meta() { return meta; }};
 
