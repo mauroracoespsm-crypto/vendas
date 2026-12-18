@@ -29,7 +29,7 @@ async function allowed(key: string, max: number, secs: number) {
 const log = (ev: string, extra: Record<string, unknown> = {}) => console.log(JSON.stringify({ ev, ...extra }));
 const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 
-const norm = (s: string) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const norm = (s: string) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 async function ors(url: string, params: Record<string, string>, key: string) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 10000);
