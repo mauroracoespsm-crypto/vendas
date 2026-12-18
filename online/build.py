@@ -201,11 +201,17 @@ cut("async function orsDistance(addrText) {", "/* ===== MARCAS QUE TRABALHAMOS =
 rep("  if (!keyOk(orsKey)) { dist = {status:'nokey'}; updateCheckout(); return Promise.resolve(); }",
     "  if (!orsOn) { dist = {status:'nokey'}; updateCheckout(); return Promise.resolve(); }")
 
+# ---------- topo: botão de pessoa = conta do cliente ----------
+rep("$('admTop').addEventListener('click', () => go('#/loja'));", "")
+rep('<button id="admTop" type="button" class="hbtn hasic" title="Entrar no painel da loja" aria-label="Entrar no painel da loja"><span data-ic="user"></span><span class="t">Login</span></button>',
+    '<button id="admTop" type="button" class="hbtn hasic" title="Entrar ou criar conta" aria-label="Entrar ou criar conta"><span data-ic="user"></span><span class="t">Entrar</span></button>')
+
 # ---------- checkout: sem código por SMS (ainda não há provedor); o servidor cria o pedido ----------
 rep("  if (coStep === 1) { const ok = await verifyPhone(digits($('oFone').value)); if (!ok) return; }\n", "")
 a = t.index("  if (me() !== fd) { setStep(1, true); const ok = await verifyPhone(fd); if (!ok) return; }")
 b = t.index("  coDone = true; go('#/'); showDone(order);\n});", a) + len("  coDone = true; go('#/'); showDone(order);\n});")
-t = t[:a] + """  const cust = {fone:fd, nome:$('oNome').value.trim(), end:$('oEnd').value.trim(), bairro:$('oBairro').value.trim(), comp:$('oComp').value.trim(), ref:$('oRef').value.trim()};
+t = t[:a] + """  const cust = {fone:fd, nome:$('oNome').value.trim(), end:$('oEnd').value.trim(), bairro:$('oBairro').value.trim(), comp:$('oComp').value.trim(), ref:''};
+  if (cust.comp.length > 60) { cust.ref = cust.comp; cust.comp = ''; }
   const payload = {mode:m, pay:pay(), parc:chosenParc(t.total), troco, obs:$('oObs').value.trim(), cust: m === 'entrega' ? cust : {fone:fd, nome:cust.nome},
     items: cart.map(c => ({pid:c.pid, vi:c.vi, qty:c.qty})), prev: m === 'entrega' ? entregaPrev() : null,
     doses: [...$('doseBox').querySelectorAll('input[data-dose]:checked')].map(i => i.dataset.dose)};
@@ -535,7 +541,7 @@ boot().then(() => {
   $('bootErr').hidden = false;
 });""")
 rep('Modelo offline: este pedido não foi enviado para a loja. Ele fica salvo em Área da loja › Pedidos, e você acompanha o status no topo da página.', 'Seu pedido chegou na loja. Você acompanha o andamento no topo da página e em Meus pedidos.')
-rep('<small>Modelo offline: os pedidos são só uma simulação. Vendas 1.5</small>', '<small>Vendas online 2.0</small>')
+rep('<small>Modelo offline: os pedidos são só uma simulação. Vendas 1.5</small><br>', '')
 # tela de carregando / sem internet
 rep('<body>', '<body>\n<div id="bootMsg" aria-live="polite"><span class="skt">Carregando a loja…</span><div class="sk"><i class="sk-hero"></i><div class="sk-cats"><i></i><i></i><i></i><i></i><i></i><i></i></div><i class="sk-tit"></i><div class="sk-grid">' + '<div class="sk-card"><i class="sk-img"></i><i class="sk-l1"></i><i class="sk-l2"></i><i class="sk-btn"></i></div>' * 8 + '</div></div></div>\n<div id="bootErr" hidden><b>Não foi possível abrir a loja.</b><br>Confira a internet e toque para tentar de novo.<br><button type="button" onclick="location.reload()">Tentar de novo</button></div>', 1)
 i = t.rindex('</style>')
@@ -601,6 +607,7 @@ i = t.rindex('</style>')
 t = t[:i] + """
 /* ===== conta do cliente ===== */
 #acctDlg{width:min(420px,94vw)}
+#admTop .hav{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--yellow);color:#1b2354;font-weight:800;font-size:.85rem}
 .gbtn{width:100%;display:flex;align-items:center;justify-content:center;gap:.6rem;padding:.75rem;border-radius:999px;background:white;border:1px solid var(--line);font-weight:700;color:var(--ink);box-shadow:0 2px 8px rgba(23,33,135,.06)}
 .gbtn:hover:not(:disabled){background:#f7f8fc}
 .actabs{display:grid;grid-template-columns:1fr 1fr;background:#eef0f7;border-radius:12px;padding:3px;margin-bottom:.8rem}
@@ -686,7 +693,14 @@ async function saveProfile(c) {
   custProfile = {...(custProfile || {}), ...c};
   try { await sb.from('profiles').upsert({user_id:custUser.id, data:custProfile, updated_at:new Date().toISOString()}); } catch {}
 }
+/* topo: o ícone de pessoa é a conta do cliente (lei de Jakob); o dono entra pelo "Área da loja" do rodapé */
+function hdrAcct() {
+  const hb = $('admTop');
+  if (custUser) { const n = custName(); hb.innerHTML = '<span class="hav">' + esc(n.slice(0, 1).toUpperCase()) + '</span><span class="t">' + esc(n.split(' ')[0]) + '</span>'; hb.title = hb.ariaLabel = 'Minha conta e meus pedidos'; }
+  else { hb.innerHTML = ic('user') + '<span class="t">Entrar</span>'; hb.title = hb.ariaLabel = 'Entrar ou criar conta'; }
+}
 function renderAcct() {
+  hdrAcct();
   const box = $('acctBox'), note = $('coAcct');
   if (custUser) {
     const n = custName(), pic = custUser.user_metadata?.avatar_url;
@@ -698,13 +712,15 @@ function renderAcct() {
   }
   paintIcons(box); paintIcons(note);
 }
+$('admTop').addEventListener('click', () => { if (admUser && admOk) return go('#/loja'); if (custUser) return go('#/pedidos'); openAcct('login'); });
 document.addEventListener('click', async e => {
   if (e.target.closest('[data-acopen]')) return openAcct('login');
   if (e.target.closest('#acOut')) { await sb.auth.signOut(); custUser = null; custProfile = null; admOk = false; await refreshMine(); renderAcct(); renderHello(); if (page === 'my') renderMy(); feedback('Você saiu da conta.'); }
 });
 function fillFromProfile() {
   const c = custProfile; if (!c) return;
-  for (const [id, k] of [['oFone', 'fone'], ['oNome', 'nome'], ['oEnd', 'end'], ['oBairro', 'bairro'], ['oComp', 'comp'], ['oRef', 'ref']]) if (!$(id).value && c[k]) $(id).value = k === 'fone' ? fone(c[k]) : c[k];
+  for (const [id, k] of [['oFone', 'fone'], ['oNome', 'nome'], ['oEnd', 'end'], ['oBairro', 'bairro']]) if (!$(id).value && c[k]) $(id).value = k === 'fone' ? fone(c[k]) : c[k];
+  if (!$('oComp').value && (c.comp || c.ref)) $('oComp').value = [c.comp, c.ref].filter(Boolean).join(' · ').slice(0, 80);
 }
 /* ===== AÇÕES DO PAINEL NO SERVIDOR ===== */""")
 # depois do pedido: guarda os dados na conta
