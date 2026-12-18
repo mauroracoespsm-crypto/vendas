@@ -3,7 +3,8 @@
 // Itaú (webhook): POST em /functions/v1/pix/wh/<chave secreta>/pix avisa que um Pix caiu; a função
 //   não confia no aviso: pergunta ao Itaú (pix_conferir) antes de marcar o pedido como pago.
 // PDV (balcão, login da Nuvem do PDV): 'pdv_status', 'pdv_criar' {valor, ref}, 'pdv_conferir' {txid} (migration 018).
-// Dono (painel, admin logado): 'status', 'salvar' (credenciais vão para o Vault), 'testar' (liga), 'desligar', 'apagar'.
+// Dono (painel, admin logado): 'status', 'salvar' (credenciais vão para o Vault), 'testar' (liga), 'desligar', 'apagar',
+//   'gerar_cert' (leva ao Itaú o CSR feito no navegador com o token temporário e guarda client_secret + certificado).
 // Nada de segredo volta para o navegador.
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 
@@ -44,6 +45,7 @@ async function userOf(req: Request): Promise<{ id: string | null; admin: boolean
   return { id: data?.user?.id ?? null, admin: !error && adm === true };
 }
 
+const STS_CERT = 'https://sts.itau.com.br/seguranca/v1/certificado/solicitacao';
 const webhookUrl = (key: string) => URL_SB + '/functions/v1/pix/wh/' + key;
 const clean = (s: unknown, max: number) => String(s ?? '').trim().slice(0, max);
 
@@ -125,7 +127,7 @@ Deno.serve(async (req) => {
     }
 
     // ---------- dono ----------
-    if (['status', 'salvar', 'testar', 'desligar', 'apagar'].includes(act)) {
+    if (['status', 'salvar', 'testar', 'desligar', 'apagar', 'gerar_cert'].includes(act)) {
       const u = await userOf(req);
       if (!u.admin) return json({ error: 'Só o administrador.' }, 403);
       if (act === 'status') return json(await status());
@@ -157,6 +159,44 @@ Deno.serve(async (req) => {
         await setAuto(true);
         log('pix_ligado', { webhook: whOk });
         return json({ ...(await status()), ok: true, webhook: whOk, msg: whOk ? 'Pix automático ligado.' : 'Pix automático ligado. O aviso instantâneo do Itaú não foi aceito; o site confere sozinho a cada minuto.' });
+      }
+      // certificado dinâmico: o PDV/painel gera a chave e o pedido (CSR) no navegador; aqui só levamos ao Itaú com o
+      // token temporário (vale 7 dias, uso único) e guardamos no Vault o que voltar: 1ª linha = client_secret, resto = .crt
+      if (act === 'gerar_cert') {
+        const cid = clean(body.client_id, 100), tok = clean(body.token, 6000), csr = clean(body.csr, 8000), key = clean(body.key, 8000), chave = clean(body.chave, 100);
+        if (!/^[A-Za-z0-9-]{8,80}$/.test(cid)) return json({ ok: false, msg: 'O Client ID não parece certo.' });
+        if (tok.length < 10 || /\s/.test(tok)) return json({ ok: false, msg: 'O token temporário não parece certo. Cole o token inteiro, sem espaços.' });
+        if (!/^-----BEGIN CERTIFICATE REQUEST-----/.test(csr) || !/^-----BEGIN PRIVATE KEY-----/.test(key)) return json({ ok: false, msg: 'Pedido do certificado inválido.' }, 400);
+        if (!(await allowed('pxcert:' + u.id, 10, 3600))) return json({ ok: false, msg: 'Muitas tentativas seguidas. Espere um pouco.' });
+        const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 25000);
+        let r: Response;
+        try {
+          r = await fetch(STS_CERT, { method: 'POST', headers: { 'Content-Type': 'text/plain', Authorization: 'Bearer ' + tok }, body: csr, signal: ctl.signal });
+        } catch (e) {
+          log('cert_rede', { erro: String((e as Error).message).slice(0, 120) });
+          return json({ ok: false, msg: 'Não deu para falar com o Itaú agora. Tente de novo em alguns minutos.' });
+        } finally { clearTimeout(tm); }
+        const txt = (await r.text()).slice(0, 20000);
+        if (r.status !== 200) {
+          const cod = (txt.match(/"?(C\d{3})"?/) || [])[1] || '';
+          log('cert_recusado', { http: r.status, cod });
+          const msg = r.status === 401 || r.status === 403 ? 'O Itaú recusou o token temporário. Ele vale 7 dias e só uma vez: se venceu ou já foi usado, peça outro ao gerente.'
+            : cod === 'C800' ? 'O Itaú recusou o pedido do certificado (C800). Confira se o Client ID está certo.'
+            : 'O Itaú não gerou o certificado (erro ' + r.status + (cod ? ' ' + cod : '') + '). Tente de novo ou fale com o gerente.';
+          return json({ ok: false, msg });
+        }
+        const linhas = txt.replace(/\r/g, '').split('\n');
+        const secret = (linhas.shift() || '').trim();
+        let crt = linhas.join('\n').trim();
+        if (crt && !/-----BEGIN CERTIFICATE-----/.test(crt)) crt = '-----BEGIN CERTIFICATE-----\n' + crt.replace(/\s+/g, '').replace(/.{1,64}/g, '$&\n') + '-----END CERTIFICATE-----\n';
+        if (!secret || /\s/.test(secret) || !/-----BEGIN CERTIFICATE-----/.test(crt)) { log('cert_resposta_estranha'); return json({ ok: false, msg: 'O Itaú respondeu num formato inesperado. Nada foi guardado.' }); }
+        const p: Record<string, string> = { client_id: cid, client_secret: secret, cert: crt, key };
+        if (chave) p.chave = chave;
+        const { error } = await sb.rpc('pix_cfg_salvar', { p });
+        if (error) return json({ ok: false, msg: 'O certificado veio, mas não deu para guardar. Tente de novo.' }, 500);
+        await setAuto(false);
+        log('cert_gerado');
+        return json({ ...(await status()), ok: true, msg: 'Certificado gerado e guardado. Agora toque em "Testar e ligar".' });
       }
       if (act === 'desligar') { await setAuto(false); return json(await status()); }
       if (act === 'apagar') { await sb.rpc('pix_cfg_apagar'); return json(await status()); }

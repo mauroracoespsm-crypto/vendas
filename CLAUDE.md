@@ -36,6 +36,9 @@ app/pix.js            QR do Pix no PDV (injetado pelo app/index.html; pdv.html i
                       QR fixo (BR Code com valor, chave em localStorage mauro.pixqr). Com tudo ligado: QR do Itaú e confirma
                       sozinho (pergunta a cada 3 s) e finaliza a venda (sale.pixAuto). Testes: tests/pix_pdv_test.py e
                       tests/pix_pdv_auto_test.py. Chaves do Itaú também pelo PDV (Configurações → Pix no caixa → Chaves do Itaú; só admin, com código do celular se ligado): usa as ações de dono da função pix. Teste: tests/pix_pdv_chaves_test.py.
+                      Só com o token do Itaú: assistente "Gerar o certificado aqui" (app/itau-cert.js gera par de chaves/CSR no
+                      aparelho e abre o e-mail "Credenciais Itaú"; ação 'gerar_cert' da função pix chama sts.itau.com.br
+                      /seguranca/v1/certificado/solicitacao e guarda tudo no Vault). Teste: tests/itau_cert_test.py.
 online/seed.json/.sql Config padrão + 26 produtos de exemplo (p01–p26), já carregados no banco
 supabase/migrations/  001–006, todas JÁ APLICADAS no projeto
 tests/                Testes Playwright (Python). mock_sb.py simula o Supabase; o supabase-js UMD 2.119.2 é servido
