@@ -35,7 +35,7 @@ online/pix/index.ts    Edge function `pix` (verify_jwt=false): Pix automático d
 app/pix.js            QR do Pix no PDV (injetado pelo app/index.html; pdv.html intocado). Sem internet/Nuvem/Pix automático:
                       QR fixo (BR Code com valor, chave em localStorage mauro.pixqr). Com tudo ligado: QR do Itaú e confirma
                       sozinho (pergunta a cada 3 s) e finaliza a venda (sale.pixAuto). Testes: tests/pix_pdv_test.py e
-                      tests/pix_pdv_auto_test.py.
+                      tests/pix_pdv_auto_test.py. Chaves do Itaú também pelo PDV (Configurações → Pix no caixa → Chaves do Itaú; só admin, com código do celular se ligado): usa as ações de dono da função pix. Teste: tests/pix_pdv_chaves_test.py.
 online/seed.json/.sql Config padrão + 26 produtos de exemplo (p01–p26), já carregados no banco
 supabase/migrations/  001–006, todas JÁ APLICADAS no projeto
 tests/                Testes Playwright (Python). mock_sb.py simula o Supabase; o supabase-js UMD 2.119.2 é servido
