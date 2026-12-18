@@ -2,7 +2,9 @@
    Quando a forma de pagamento é Pix (ou Dividido com parte em Pix), aparece o botão "Mostrar QR code do Pix".
    Ele abre a tela cheia com o QR code no padrão do Banco Central (BR Code / Pix copia e cola), com a chave da loja
    e o valor exato da venda. Tudo é calculado no próprio aparelho: funciona sem internet.
-   O PDV não sabe se o Pix caiu: a pessoa do caixa confere no app do banco e depois finaliza a venda.
+   Sem o Pix automático, o PDV não sabe se o Pix caiu: a pessoa do caixa confere no app do banco e depois finaliza a venda.
+   Com o Pix automático do Itaú ligado (painel da loja) e a Nuvem do PDV logada, o QR é uma cobrança do Itaú com o valor
+   da venda e a tela confirma sozinha (função "pix", ações pdv_criar/pdv_conferir, migration 018) e finaliza a venda.
    Chave, nome e cidade ficam neste aparelho em localStorage "mauro.pixqr" (padrão: CNPJ da loja). */
 (() => {
   if (window.__mauroPix) return; window.__mauroPix = true;
@@ -91,6 +93,17 @@
 .pxcfg{display:grid;gap:.5rem;text-align:left}
 .pxcfg label{display:grid;gap:.2rem;font-weight:700;font-size:.9rem}
 .pxcfg input{border:1.5px solid #cfd3e3;border-radius:10px;padding:.6rem .7rem;font-size:1rem}
+.pxauto{display:flex;gap:.6rem;align-items:flex-start;background:#e9f8f5;border:1px solid #32bcad;border-radius:12px;padding:.55rem .75rem;font-size:.92rem;color:#0b5a51;text-align:left}
+.pxdot{flex:none;width:12px;height:12px;margin-top:.28rem;border-radius:50%;background:#32bcad;box-shadow:0 0 0 0 rgba(50,188,173,.6);animation:pxpulse 1.6s infinite}
+@keyframes pxpulse{70%{box-shadow:0 0 0 10px rgba(50,188,173,0)}100%{box-shadow:0 0 0 0 rgba(50,188,173,0)}}
+.pxload{display:grid;place-items:center}
+.pxspin{width:56px;height:56px;border-radius:50%;border:6px solid #d7f1ed;border-top-color:#32bcad;animation:pxgira .8s linear infinite}
+@keyframes pxgira{to{transform:rotate(360deg)}}
+.pxbtns .pxfixo{border-radius:12px;font-weight:800;min-height:48px;font-size:1rem;cursor:pointer;border:2px solid #d5d8e6;background:#fff;color:#172187}
+.pxok2{margin:.4rem auto 0;width:96px;height:96px;border-radius:50%;background:#18a35f;color:#fff;display:grid;place-items:center;animation:pxpop .5s cubic-bezier(.34,1.7,.5,1) both}
+.pxok2 svg{width:58px;height:58px}
+@keyframes pxpop{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.pxdot,.pxspin,.pxok2{animation:none}}
 .pxerr{color:#b3261e;font-weight:700;font-size:.9rem;min-height:1.2em}
 @media (max-height:560px){.pxqr{width:min(300px,60vh)}.pxaviso{display:none}}
 `;
@@ -131,30 +144,123 @@
 
   /* ---------- tela do QR ---------- */
   let tela = null, ultimoFoco = null;
-  function abrir() {
-    const v = valorPix(); if (!(v > 0)) return;
-    const c = ler(), code = brcode(v, c);
+  /* ---------- Pix automático (API Pix do Itaú, função "pix" da loja, migration 018) ----------
+     Só funciona com internet, logado na Nuvem do PDV e com o Pix automático ligado no painel da loja.
+     Em qualquer outro caso a tela usa o QR code fixo (acima) e o caixa confere no app do banco. */
+  const FN = 'https://enjzzwhjvgxiihmteuyu.supabase.co/functions/v1/pix';
+  const PUB = 'sb_publishable_nfrKVSYJD-rK8gltOxMVDA_wS-Nh5-Y';
+  const AUTO = 'mauro.pixqr.auto';   // lembra por 10 min que está desligado (para não esperar à toa)
+  const autoOff = () => { try { const a = JSON.parse(localStorage.getItem(AUTO) || 'null'); return a && Date.now() - a.at < 600000 ? a.motivo : ''; } catch { return ''; } };
+  async function chamar(action, extra, ms) {
+    if (typeof W.mauroNuvemToken !== 'function') throw Object.assign(Error('sem_login'), {motivo:'sem_login'});
+    const t = await W.mauroNuvemToken();
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), ms || 9000);
+    try {
+      const r = await fetch(W.mauroPixFn || FN, {method:'POST', signal:ctl.signal, headers:{'Content-Type':'application/json', apikey:PUB, Authorization:'Bearer ' + t}, body:JSON.stringify({action, ...extra})});
+      const j = await r.json().catch(() => ({}));
+      if (j && j.error) throw Object.assign(Error(j.error), {motivo:j.error});
+      if (!r.ok) throw Object.assign(Error('http'), {motivo:'rede'});
+      return j;
+    } finally { clearTimeout(tm); }
+  }
+  let auto = null;   // {ref, valor, txid, emv, expira, paid, e2e, motivo}
+  let poll = 0;
+  const novaRef = () => 'pdv' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  function parar() { clearTimeout(poll); poll = 0; }
+  function montaTela() {
     if (!tela) { tela = D.createElement('div'); tela.id = 'pixTela'; tela.setAttribute('role', 'dialog'); tela.setAttribute('aria-modal', 'true'); tela.setAttribute('aria-label', 'QR code do Pix'); D.body.appendChild(tela);
       tela.addEventListener('click', e => { if (e.target === tela) fechar(); }); }
-    const div = (D.querySelector('input[name=pay]:checked') || {}).value === 'Dividido';
+  }
+  async function abrir() {
+    const v = valorPix(); if (!(v > 0)) return;
+    montaTela(); parar();
+    if (tela.hidden) ultimoFoco = D.activeElement;
+    tela.hidden = false;
+    const off = autoOff(), pode = !off && navigator.onLine !== false && typeof W.mauroNuvemToken === 'function';
+    if (!pode) { if (!(auto && auto.valor === v && auto.paid)) auto = {valor:v, motivo: off || (navigator.onLine === false ? 'offline' : 'sem_login')}; return desenha(v); }
+    if (!auto || auto.valor !== v || auto.motivo || (auto.expira && Date.parse(auto.expira) < Date.now() + 60000 && !auto.paid)) auto = {ref:novaRef(), valor:v};
+    if (auto.paid) return desenha(v);
+    if (!auto.txid) {
+      tela.innerHTML = '<div class="pxbox"><div class="pxtop">' + ICON + 'PAGUE COM PIX</div><div class="pxval">' + BRL(v) + '</div><div class="pxqr pxload"><span class="pxspin"></span></div><div class="pxdica">Gerando o Pix no Itaú…</div>' +
+        '<div class="pxbtns"><button type="button" class="pxvolta">Voltar</button><button type="button" class="pxfixo">Usar QR fixo</button></div></div>';
+      tela.querySelector('.pxvolta').onclick = fechar;
+      tela.querySelector('.pxfixo').onclick = () => { auto = {valor:v, motivo:'manual'}; desenha(v); };
+      const meu = auto;
+      try {
+        const r = await chamar('pdv_criar', {valor:v, ref:meu.ref}, 9000);
+        if (auto !== meu) return;
+        Object.assign(meu, {txid:r.txid, emv:r.emv, expira:r.expira, paid:!!r.paid});
+      } catch (e) {
+        if (auto !== meu) return;
+        const m = e.motivo || (e.name === 'AbortError' ? 'demora' : e.login ? 'sem_login' : 'rede');
+        if (m === 'desligado' || m === 'sem_acesso') localStorage.setItem(AUTO, JSON.stringify({at:Date.now(), motivo:m}));
+        meu.motivo = m;
+      }
+      if (tela.hidden || auto !== meu) return;
+    }
+    desenha(v);
+  }
+  const MOTIVO = {offline:'Sem internet agora', sem_login:'Entre na Nuvem para o Pix confirmar sozinho', desligado:'', sem_acesso:'Esta conta da Nuvem não pode usar o Pix automático',
+    rede:'Não deu para falar com o Itaú agora', demora:'O Itaú demorou a responder', itau:'O Itaú não gerou o Pix agora', muitas:'Muitas tentativas seguidas', manual:''};
+  function desenha(v) {
+    const c = ler(), div = (D.querySelector('input[name=pay]:checked') || {}).value === 'Dividido';
+    const din = auto && auto.txid && !auto.motivo, code = din ? auto.emv : brcode(v, c);
+    if (din && auto.paid) return pago(v, div);
+    const mot = auto && auto.motivo ? MOTIVO[auto.motivo] : '';
     tela.innerHTML = '<div class="pxbox">' +
       '<div class="pxtop">' + ICON + 'PAGUE COM PIX</div>' +
       '<div class="pxval">' + BRL(v) + '</div>' + (div ? '<div class="pxquem">Parte da venda paga no Pix</div>' : '') +
       '<div class="pxqr">' + svgQR(code) + '</div>' +
       '<div class="pxdica">Abra o app do seu banco, escolha Pix e leia o código</div>' +
-      '<div class="pxquem">Para <b>' + esc(semAcento(c.nome).toUpperCase()) + '</b> · <span class="pxk">' + esc(chaveTxt(normChave(c.chave))) + '</span></div>' +
-      '<div class="pxaviso"><b>Caixa:</b> confira no app do banco se o Pix de ' + BRL(v) + ' caiu antes de finalizar a venda.</div>' +
+      '<div class="pxquem">Para <b>' + esc(din ? 'MAURO RACOES' : semAcento(c.nome).toUpperCase()) + '</b>' + (din ? '' : ' · <span class="pxk">' + esc(chaveTxt(normChave(c.chave))) + '</span>') + '</div>' +
+      (din ? '<div class="pxauto"><span class="pxdot"></span><span><b>Confirma sozinho.</b> Assim que o Pix cair no Itaú, esta tela avisa' + (div ? '.' : ' e finaliza a venda.') + '</span></div>'
+        : '<div class="pxaviso"><b>Caixa:</b> confira no app do banco se o Pix de ' + BRL(v) + ' caiu antes de finalizar a venda.' + (mot ? '<br><small>' + esc(mot) + ': QR fixo da loja.</small>' : '') + '</div>') +
       '<div class="pxbtns"><button type="button" class="pxvolta">Voltar</button><button type="button" class="pxok">' + (div ? 'Pix recebido' : 'Pix recebido · Finalizar<span class="pxf9"> (F9)</span>') + '</button></div>' +
       '<div class="pxlinks"><button type="button" class="pxcopia">Copiar Pix copia e cola</button><button type="button" class="pxdados">Dados do Pix</button></div>' +
       '</div>';
     tela.querySelector('.pxvolta').onclick = fechar;
-    tela.querySelector('.pxok').onclick = () => { fechar(); if (!div && typeof W.finishSale === 'function') finishSale(); };
+    tela.querySelector('.pxok').onclick = () => { const a = auto; fechar(); if (!div && typeof W.finishSale === 'function') finaliza(a); };
     tela.querySelector('.pxcopia').onclick = e => copiar(code, e.currentTarget);
     tela.querySelector('.pxdados').onclick = dados;
-    ultimoFoco = D.activeElement; tela.hidden = false;
-    setTimeout(() => { const ok = tela.querySelector('.pxok'); if (ok) ok.focus(); }, 0);
+    setTimeout(() => { const ok = tela.querySelector('.pxok'); if (ok && !tela.hidden) ok.focus(); }, 0);
+    if (din) confere(v, div);
   }
-  function fechar() { if (!tela || tela.hidden) return; tela.hidden = true; if (ultimoFoco && ultimoFoco.focus) try { ultimoFoco.focus(); } catch {} }
+  /* pergunta a cada 3 s enquanto a tela está aberta */
+  function confere(v, div) {
+    parar(); const meu = auto;
+    poll = setTimeout(async () => {
+      if (!tela || tela.hidden || auto !== meu) return;
+      try {
+        const r = await chamar('pdv_conferir', {txid:meu.txid}, 8000);
+        if (auto !== meu || tela.hidden) return;
+        if (r.paid) { meu.paid = true; meu.e2e = r.e2e || ''; return pago(v, div); }
+        if (r.status === 'expirada') { auto = null; return abrir(); }
+      } catch (e) { /* sem internet por um instante: tenta de novo */ }
+      if (auto === meu && !tela.hidden) confere(v, div);
+    }, 3000);
+  }
+  function pago(v, div) {
+    parar(); const a = auto;
+    tela.innerHTML = '<div class="pxbox pxpago"><div class="pxok2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>' +
+      '<div class="pxval" style="color:#13804e">Pix recebido!</div><div class="pxdica">' + BRL(v) + ' caiu na conta do Itaú.</div>' +
+      '<div class="pxquem">' + (div ? 'Confira as outras formas e finalize a venda.' : 'Finalizando a venda…') + '</div>' +
+      (div ? '<div class="pxbtns" style="grid-template-columns:1fr"><button type="button" class="pxok">OK</button></div>' : '') + '</div>';
+    if (div) { tela.querySelector('.pxok').onclick = fechar; setTimeout(() => { const ok = tela.querySelector('.pxok'); if (ok) ok.focus(); }, 0); }
+    else setTimeout(() => { if (tela.hidden || auto !== a) return; fechar(); if (typeof W.finishSale === 'function') finaliza(a); }, 1400);
+  }
+  /* finaliza a venda e anota nela o Pix confirmado pelo Itaú */
+  function finaliza(a) {
+    const antes = typeof sales !== 'undefined' ? sales.length : 0;
+    finishSale();
+    try {
+      if (a && a.paid && a.txid && typeof sales !== 'undefined' && sales.length > antes) {
+        const s = sales[sales.length - 1]; s.pixAuto = {txid:a.txid, e2e:a.e2e || '', valor:a.valor, at:new Date().toISOString()};
+        if (typeof saveAll === 'function') saveAll();
+      }
+    } catch (e) { console.warn(e); }
+    if (a && a.paid) auto = null;
+  }
+  function fechar() { parar(); if (!tela || tela.hidden) return; tela.hidden = true; if (ultimoFoco && ultimoFoco.focus) try { ultimoFoco.focus(); } catch {} }
   async function copiar(txt, btn) {
     let ok = false;
     try { await navigator.clipboard.writeText(txt); ok = true; } catch {
@@ -169,6 +275,7 @@
       '<label>Nome de quem recebe <small style="font-weight:400">(até 25 letras, como no banco)</small><input id="pxN" maxlength="25" value="' + esc(c.nome) + '"></label>' +
       '<label>Cidade <small style="font-weight:400">(até 15 letras)</small><input id="pxC" maxlength="15" value="' + esc(c.cidade) + '"></label>' +
       '<div class="pxerr" id="pxE"></div></div>' +
+      '<div class="pxaviso" id="pxAutoSt" style="background:#f3f5fb;border-color:#d5d8e6;color:#1b1e2e">Pix automático do Itaú: conferindo…</div>' +
       '<div class="pxbtns"><button type="button" class="pxvolta">Voltar</button><button type="button" class="pxok">Salvar</button></div>' +
       '<div class="pxlinks"><button type="button" class="pxpad">Voltar para a chave da loja (CNPJ)</button></div></div>';
     tela.querySelector('.pxvolta').onclick = abrir;
@@ -182,6 +289,13 @@
       localStorage.setItem(KEY, JSON.stringify({chave:k, nome:n.toUpperCase(), cidade:ci.toUpperCase()})); abrir();
     };
     setTimeout(() => byId('pxK').focus(), 0);
+    const st = byId('pxAutoSt'), poe = h => { if (st && st.isConnected) st.innerHTML = '<b>Pix automático do Itaú:</b> ' + h; };
+    if (typeof W.mauroNuvemToken !== 'function' || navigator.onLine === false) poe(navigator.onLine === false ? 'sem internet agora.' : 'entre na Nuvem (botão no topo) para usar.');
+    else chamar('pdv_status', {}, 8000).then(r => {
+      localStorage.removeItem(AUTO);
+      poe(r.ligado ? '<span style="color:#13804e;font-weight:800">ligado</span>. O QR muda a cada venda e a venda confirma sozinha. Os dados acima ficam só para quando faltar internet.'
+        : 'desligado. Para ligar, o dono cola as chaves do Itaú no painel da loja (Configurações → Pix automático).');
+    }).catch(e => poe(e.motivo === 'desligado' ? 'desligado. Para ligar, o dono cola as chaves do Itaú no painel da loja (Configurações → Pix automático).' : e.motivo === 'sem_acesso' ? 'esta conta da Nuvem não tem acesso.' : e.motivo === 'sem_login' || e.login ? 'entre na Nuvem (botão no topo) para usar.' : 'não deu para conferir agora (sem resposta da loja online).'));
   }
   /* teclado: Esc fecha; F9 com a tela aberta confirma (só fora dos campos de digitar) */
   W.addEventListener('keydown', e => {

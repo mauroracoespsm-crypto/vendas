@@ -30,6 +30,12 @@ online/pix/index.ts    Edge function `pix` (verify_jwt=false): Pix automático d
                       credenciais no Vault (pix_itau_*). pg_cron 'pix-varrer' confere cobranças abertas a cada minuto.
                       Liga com settings.data.pixAuto (o painel liga em Configurações → Pix automático). QR desenhado no
                       navegador com assets/qrcode.min.js (MIT). Teste: tests/pix_test.py (Itaú de mentira no mock_sb.py).
+                      PDV (migration 018): ações 'pdv_status'/'pdv_criar'/'pdv_conferir' com o login da Nuvem do PDV
+                      (pdv_membros); cobranças do balcão em pix_pdv_cobs (txid "MP…"), webhook também confere essas.
+app/pix.js            QR do Pix no PDV (injetado pelo app/index.html; pdv.html intocado). Sem internet/Nuvem/Pix automático:
+                      QR fixo (BR Code com valor, chave em localStorage mauro.pixqr). Com tudo ligado: QR do Itaú e confirma
+                      sozinho (pergunta a cada 3 s) e finaliza a venda (sale.pixAuto). Testes: tests/pix_pdv_test.py e
+                      tests/pix_pdv_auto_test.py.
 online/seed.json/.sql Config padrão + 26 produtos de exemplo (p01–p26), já carregados no banco
 supabase/migrations/  001–006, todas JÁ APLICADAS no projeto
 tests/                Testes Playwright (Python). mock_sb.py simula o Supabase; o supabase-js UMD 2.119.2 é servido
