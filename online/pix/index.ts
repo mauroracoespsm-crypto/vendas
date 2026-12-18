@@ -1,0 +1,151 @@
+// Função "pix": Pix automático pela API Pix do Itaú (migration 017). verify_jwt = false.
+// Cliente (site): 'criar' gera o QR code do pedido (valor exato) e 'conferir' pergunta se já caiu.
+// Itaú (webhook): POST em /functions/v1/pix/wh/<chave secreta>/pix avisa que um Pix caiu; a função
+//   não confia no aviso: pergunta ao Itaú (pix_conferir) antes de marcar o pedido como pago.
+// Dono (painel, admin logado): 'status', 'salvar' (credenciais vão para o Vault), 'testar' (liga), 'desligar', 'apagar'.
+// Nada de segredo volta para o navegador.
+import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
+
+const SITE = 'https://mauroracoespsm-crypto.github.io';
+const okOrigin = (o: string) => o === SITE || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
+let cors: Record<string, string> = {};
+const setCors = (req: Request) => {
+  const o = req.headers.get('origin') || '';
+  cors = {
+    'Access-Control-Allow-Origin': okOrigin(o) ? o : SITE,
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Max-Age': '86400',
+    'Vary': 'Origin',
+  };
+};
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' } });
+const log = (ev: string, extra: Record<string, unknown> = {}) => console.log(JSON.stringify({ ev, ...extra }));
+
+const URL_SB = Deno.env.get('SUPABASE_URL')!;
+const sb = createClient(URL_SB, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+
+const sha = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('mauro:' + s)))).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+const ipOf = (req: Request) => req.headers.get('cf-connecting-ip') || req.headers.get('x-real-ip') || (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'sem-ip';
+async function allowed(key: string, max: number, secs: number) {
+  const { data, error } = await sb.rpc('rate_ok', { p_key: await sha(key), p_max: max, p_secs: secs });
+  if (error) { console.error('rate_ok', error.message); return true; }
+  return data !== false;
+}
+
+// conta logada (cliente ou dono), se o navegador mandou o login
+async function userOf(req: Request): Promise<{ id: string | null; admin: boolean }> {
+  const auth = req.headers.get('authorization') || '';
+  if (!auth.startsWith('Bearer ') || auth.length < 40) return { id: null, admin: false };
+  const u = createClient(URL_SB, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
+  const { data } = await sb.auth.getUser(auth.slice(7));
+  const { data: adm, error } = await u.rpc('is_admin');
+  return { id: data?.user?.id ?? null, admin: !error && adm === true };
+}
+
+const webhookUrl = (key: string) => URL_SB + '/functions/v1/pix/wh/' + key;
+const clean = (s: unknown, max: number) => String(s ?? '').trim().slice(0, max);
+
+async function status() {
+  const { data, error } = await sb.rpc('pix_cfg_status');
+  if (error) throw new Error(error.message);
+  const { data: st } = await sb.from('settings').select('data').eq('id', 1).single();
+  const { wh_key: _k, ...rest } = data || {};
+  return { ...rest, ligado: st?.data?.pixAuto === true };
+}
+async function setAuto(on: boolean) {
+  const { data: st } = await sb.from('settings').select('data').eq('id', 1).single();
+  await sb.from('settings').update({ data: { ...(st?.data || {}), pixAuto: on } }).eq('id', 1);
+}
+
+Deno.serve(async (req) => {
+  setCors(req);
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (req.method !== 'POST' && req.method !== 'PUT') return json({ error: 'Método inválido.' }, 405);
+  if (Number(req.headers.get('content-length') || 0) > 60000) return json({ error: 'grande' }, 413);
+  let raw = '';
+  try { raw = (await req.text()).slice(0, 60000); } catch { /**/ }
+  let body: any = {};
+  try { body = raw ? JSON.parse(raw) : {}; } catch { body = {}; }
+  const path = new URL(req.url).pathname;
+
+  try {
+    // ---------- aviso do Itaú (webhook) ----------
+    const wh = path.match(/\/wh\/([a-f0-9]{20,64})(\/|$)/);
+    if (wh) {
+      const { data: cfg } = await sb.rpc('pix_cfg_status');
+      if (!cfg?.wh_key || wh[1] !== cfg.wh_key) { log('webhook_chave_errada'); return json({ ok: false }, 404); }
+      const lista = Array.isArray(body?.pix) ? body.pix.slice(0, 20) : [];
+      for (const p of lista) {
+        const txid = clean(p?.txid, 35);
+        if (!/^[A-Za-z0-9]{26,35}$/.test(txid)) continue;
+        const { data, error } = await sb.rpc('pix_conferir', { p_txid: txid, p_force: true });
+        if (error) console.error('webhook pix_conferir', error.message);
+        else log('webhook', { txid, status: data?.status });
+      }
+      return json({ ok: true });
+    }
+
+    const origin = req.headers.get('origin');
+    if (origin && !okOrigin(origin)) return json({ error: 'Origem não permitida.' }, 403);
+    const ip = ipOf(req);
+    const act = String(body.action || '');
+
+    // ---------- cliente ----------
+    if (act === 'criar' || act === 'conferir') {
+      const token = clean(body.token, 200), n = Number(body.n);
+      if (!Number.isInteger(n) || n <= 0) return json({ error: 'Pedido inválido.' }, 400);
+      const lim = act === 'criar' ? await allowed('px:' + ip, 20, 3600) : await allowed('pxc:' + ip, 600, 3600);
+      if (!lim) return json({ error: 'Muitas tentativas seguidas. Espere um pouco.' }, 429);
+      const u = await userOf(req);
+      const fn = act === 'criar' ? 'pix_criar' : 'pix_conferir_pedido';
+      const { data, error } = await sb.rpc(fn, { p_n: n, p_token: token, p_uid: u.id });
+      if (error) { console.error(fn, error.message); return json({ error: 'Não foi possível falar com o banco agora. Tente de novo.' }, 500); }
+      if (act === 'criar' && data?.txid) log('pix_criado', { n });
+      if (data?.paid) log('pix_pago', { n });
+      return json(data);
+    }
+
+    // ---------- dono ----------
+    if (['status', 'salvar', 'testar', 'desligar', 'apagar'].includes(act)) {
+      const u = await userOf(req);
+      if (!u.admin) return json({ error: 'Só o administrador.' }, 403);
+      if (act === 'status') return json(await status());
+      if (act === 'salvar') {
+        const p: Record<string, string> = {};
+        for (const k of ['client_id', 'client_secret', 'chave', 'cert', 'key', 'api_url', 'token_url']) {
+          const v = clean(body[k], 20000);
+          if (v) p[k] = v;
+        }
+        if (p.cert && !/-----BEGIN CERTIFICATE-----/.test(p.cert)) return json({ error: 'O arquivo do certificado não parece um certificado (.crt/.pem).' }, 400);
+        if (p.key && !/-----BEGIN (RSA |EC )?PRIVATE KEY-----/.test(p.key)) return json({ error: 'O arquivo da chave não parece uma chave privada (.key).' }, 400);
+        for (const k of ['api_url', 'token_url']) if (p[k] && !/^https:\/\/[a-z0-9.-]+\.(itau|itau\.com\.br)(\/|$)/.test(p[k])) return json({ error: 'Endereço do Itaú inválido.' }, 400);
+        const { error } = await sb.rpc('pix_cfg_salvar', { p });
+        if (error) return json({ error: 'Não foi possível guardar.' }, 500);
+        await setAuto(false);
+        log('pix_cfg_salva', { campos: Object.keys(p).filter(k => !['client_secret', 'key'].includes(k)) });
+        return json(await status());
+      }
+      if (act === 'testar') {
+        const s0 = await status();
+        if (!s0.client_id || !s0.client_secret || !s0.cert || !s0.key || !s0.chave) return json({ ...s0, ok: false, msg: 'Faltam dados: preencha todos os campos e salve.' });
+        const { data: tok } = await sb.rpc('pix_token');
+        if (!tok) return json({ ...(await status()), ok: false, msg: 'O Itaú recusou o acesso. Confira o código de cliente, a senha e o certificado.' });
+        // cadastra o aviso automático (webhook); se o Itaú não aceitar, o banco confere sozinho a cada minuto
+        const { data: cfg } = await sb.rpc('pix_cfg_status');
+        const { data: w } = await sb.rpc('pix_api', { p_method: 'PUT', p_path: '/webhook/' + encodeURIComponent(s0.chave), p_body: { webhookUrl: webhookUrl(cfg.wh_key) } });
+        const whOk = Number(w?.http) >= 200 && Number(w?.http) < 300;
+        await sb.from('pix_estado').update({ testado: new Date().toISOString(), ultimo_erro: whOk ? null : 'webhook: ' + String(w?.http || w?.erro || '').slice(0, 200) }).eq('id', 1);
+        await setAuto(true);
+        log('pix_ligado', { webhook: whOk });
+        return json({ ...(await status()), ok: true, webhook: whOk, msg: whOk ? 'Pix automático ligado.' : 'Pix automático ligado. O aviso instantâneo do Itaú não foi aceito; o site confere sozinho a cada minuto.' });
+      }
+      if (act === 'desligar') { await setAuto(false); return json(await status()); }
+      if (act === 'apagar') { await sb.rpc('pix_cfg_apagar'); return json(await status()); }
+    }
+    return json({ error: 'Ação inválida.' }, 400);
+  } catch (e) {
+    console.error('erro', (e as Error).message);
+    return json({ error: 'Erro no servidor. Tente de novo.' }, 500);
+  }
+});

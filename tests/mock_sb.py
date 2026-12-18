@@ -126,6 +126,31 @@ class Mock:
                 ce = self.cuser_of(route.request)
                 if ce: od['_user'] = ce
                 return J({'order': self.clean(od), 'dist': None})
+        if path == '/functions/v1/pix':   # Pix automático (Itaú de mentira): self.pix_pagos = números de pedido já pagos no banco
+            a = body.get('action'); self.pix_calls = getattr(self, 'pix_calls', []); self.pix_calls.append(a)
+            if a in ('criar', 'conferir'):
+                o = next((x for x in self.orders if x['n'] == body.get('n') and x['_dev'] == body.get('token')), None)
+                if not o: return J({'error': 'Pedido não encontrado.'})
+                if a == 'criar':
+                    if not self.cfg.get('pixAuto'): return J({'error': 'O Pix pelo site está desligado.'})
+                    if o.get('paySt') == 'pago': return J({'paid': True})
+                    return J({'txid': 'MR%08dabc' % o['n'], 'emv': '00020101021226830014BR.GOV.BCB.PIX2561qrpix.itau/cob/MR%08d5204000053039865406%.2f5802BR5912MAURO RACOES6014CAMPINA GRANDE6304ABCD' % (o['n'], o['total']), 'valor': o['total'], 'expira': time.strftime('%Y-%m-%dT%H:%M:%S.000Z', time.gmtime(time.time() + 3600))})
+                if o['n'] in getattr(self, 'pix_pagos', set()) and o['paySt'] != 'pago':
+                    o['stockDone'] = True; o['paySt'] = 'pago'; o['payment'] = {'id': 'px', 'at': self.now(), 'by': 'Pix automático', 'amount': o['total']}
+                    o['hist'].append({'s': 'pagamento', 'at': self.now(), 'by': 'Pix automático', 'amount': o['total']})
+                return J({'paid': True, 'order': self.clean(o)} if o['paySt'] == 'pago' else {'paid': False})
+            if not self.is_admin(req): return J({'error': 'Só o administrador.'}, 403)
+            st = getattr(self, 'pix_cfg', {})
+            def status(): return {**{k: bool(st.get(k)) for k in ('client_id', 'client_secret', 'cert', 'key')}, 'chave': st.get('chave'), 'api_url': 'https://secure.api.itau/pix_recebimentos/v2', 'ligado': bool(self.cfg.get('pixAuto'))}
+            if a == 'status': return J(status())
+            if a == 'salvar':
+                for k in ('client_id', 'client_secret', 'chave', 'cert', 'key'):
+                    if body.get(k): st[k] = body[k]
+                self.pix_cfg = st; self.cfg['pixAuto'] = False; return J(status())
+            if a == 'testar':
+                if not all(st.get(k) for k in ('client_id', 'client_secret', 'cert', 'key', 'chave')): return J({**status(), 'ok': False, 'msg': 'Faltam dados: preencha todos os campos e salve.'})
+                self.cfg['pixAuto'] = True; return J({**status(), 'ok': True, 'msg': 'Pix automático ligado.'})
+            if a == 'desligar': self.cfg['pixAuto'] = False; return J(status())
         if path == '/rest/v1/profiles':
             ce = self.cuser_of(req)
             if req.method == 'GET': return J({'data': self.profiles[ce]} if ce in self.profiles else None) if single else J([{'data': self.profiles[ce]}] if ce in self.profiles else [])

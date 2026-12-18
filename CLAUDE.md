@@ -24,6 +24,12 @@ og.png                Imagem da prévia de link (WhatsApp/redes), 1200x630, refe
 online/pedido/index.ts Edge function `pedido` (verify_jwt=false, CORS): action 'quote' (distância via OpenRouteService
                       em api.heigit.org) e 'order' (chama place_order com service role; se vier Bearer de usuário,
                       liga pedido/programa/doses ao user_id)
+online/pix/index.ts    Edge function `pix` (verify_jwt=false): Pix automático do Itaú (migration 017). 'criar'/'conferir' (cliente,
+                      pelo token do aparelho), webhook em /functions/v1/pix/wh/<pix_estado.wh_key>/pix, e 'status'/'salvar'/
+                      'testar'/'desligar' (admin). As chamadas ao Itaú (mTLS) são feitas pelo banco (extensão http, pix_http);
+                      credenciais no Vault (pix_itau_*). pg_cron 'pix-varrer' confere cobranças abertas a cada minuto.
+                      Liga com settings.data.pixAuto (o painel liga em Configurações → Pix automático). QR desenhado no
+                      navegador com assets/qrcode.min.js (MIT). Teste: tests/pix_test.py (Itaú de mentira no mock_sb.py).
 online/seed.json/.sql Config padrão + 26 produtos de exemplo (p01–p26), já carregados no banco
 supabase/migrations/  001–006, todas JÁ APLICADAS no projeto
 tests/                Testes Playwright (Python). mock_sb.py simula o Supabase; o supabase-js UMD 2.119.2 é servido
