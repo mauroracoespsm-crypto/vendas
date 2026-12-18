@@ -114,6 +114,14 @@
 .pxb3{grid-template-columns:1fr 1fr 1.4fr}
 .pxbtns .pxsalva,.pxbtns .pxdesl{border-radius:12px;font-weight:800;min-height:48px;font-size:1rem;cursor:pointer;border:2px solid #172187;background:#fff;color:#172187}
 .pxcfg input[type=file]{padding:.45rem;font-size:.9rem}
+.pxwiz{display:flex;gap:.6rem;align-items:center;text-align:left;width:100%;padding:.7rem .85rem;border-radius:12px;border:2px dashed #32bcad;background:#f2fbf9;color:#0b5a51;cursor:pointer;font-size:.95rem}
+.pxwiz svg{width:26px;height:26px;flex:none}
+.pxopts{display:grid;gap:.5rem}
+.pxopts button{display:grid;gap:.15rem;text-align:left;padding:.7rem .85rem;border-radius:12px;border:2px solid #d5d8e6;background:#fff;color:#1b1e2e;cursor:pointer;font-size:.98rem}
+.pxopts button:hover{border-color:#32bcad;background:#f2fbf9}
+.pxopts button span{font-size:.88rem;color:#555a70}
+.pxpassos{text-align:left;margin:0;padding-left:1.3rem;display:grid;gap:.45rem;font-size:.95rem}
+.pxcfg textarea{border:1.5px solid #cfd3e3;border-radius:10px;padding:.5rem .7rem;font:500 .85rem/1.3 ui-monospace,monospace;resize:vertical;word-break:break-all}
 .pxerr{color:#b3261e;font-weight:700;font-size:.9rem;min-height:1.2em}
 @media (max-height:560px){.pxqr{width:min(300px,60vh)}.pxaviso{display:none}}
 `;
@@ -272,7 +280,7 @@
     } catch (e) { console.warn(e); }
     if (a && a.paid) auto = null;
   }
-  function fechar() { parar(); if (!tela || tela.hidden) return; tela.hidden = true; if (ultimoFoco && ultimoFoco.focus) try { ultimoFoco.focus(); } catch {} }
+  function fechar() { parar(); wz = {}; if (!tela || tela.hidden) return; tela.hidden = true; if (ultimoFoco && ultimoFoco.focus) try { ultimoFoco.focus(); } catch {} }
   async function copiar(txt, btn) {
     let ok = false;
     try { await navigator.clipboard.writeText(txt); ok = true; } catch {
@@ -352,6 +360,7 @@
       '<label>Chave do certificado (.key) ' + ok(s.key) + '<input id="ixKey" type="file" accept=".key,.pem,.txt"></label></div>' +
       '</div>' +
       '<div class="pxquem" style="text-align:left">Fica guardado cifrado no servidor da loja e vale também para o site. Ninguém consegue ver de novo, nem aqui nem no painel.</div>' +
+      ((s.cert && s.key && s.client_secret) ? '' : '<button type="button" class="pxwiz">' + ICON + '<span><b>Só tenho o token do Itaú?</b> Gerar o certificado aqui</span></button>') +
       (s.ultimo_erro ? '<div class="pxquem" style="text-align:left">Último aviso do servidor: ' + esc(s.ultimo_erro) + '</div>' : '') +
       '<div class="pxbtns pxb3"><button type="button" class="pxvolta">Voltar</button><button type="button" class="pxsalva">Salvar</button>' +
       (s.ligado ? '<button type="button" class="pxdesl">Desligar</button>' : '<button type="button" class="pxok">Testar e ligar</button>') + '</div>');
@@ -362,8 +371,81 @@
       itauSt = await adm({action:'salvar', client_id:byId('ixCid').value, client_secret:byId('ixSec').value, chave:normChave(byId('ixChave').value),
         cert:await lerArq(byId('ixCert').files[0]), key:await lerArq(byId('ixKey').files[0])});
       return 'Guardado. Agora toque em "Testar e ligar".'; });
+    const wz = tela.querySelector('.pxwiz'); if (wz) wz.onclick = () => assistente();
     const t = tela.querySelector('.pxok'); if (t) t.onclick = e => acao(e.currentTarget, async () => { const r = await adm({action:'testar'}); itauSt = r; if (!r.ok) throw Object.assign(Error('t'), {msg:r.msg}); return r.msg; });
     const d = tela.querySelector('.pxdesl'); if (d) d.onclick = e => acao(e.currentTarget, async () => { itauSt = await adm({action:'desligar'}); return 'Pix automático desligado (PDV e site).'; });
+  }
+
+  /* ---------- assistente: certificado do Itaú a partir do token (passo a passo oficial do Itaú for Developers) ---------- */
+  let wz = {};   // {clientId, token} só na memória, enquanto a tela está aberta
+  function baixa(nome, txt) { const a = D.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], {type:'application/x-pem-file'})); a.download = nome; D.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
+  function wtela(titulo, h, voltar) {
+    tela.innerHTML = '<div class="pxbox pxwide"><div class="pxtop">' + ICON + esc(titulo) + '</div>' + h + '</div>';
+    const v = tela.querySelector('.pxvolta'); if (v) v.onclick = voltar || (() => chaves());
+  }
+  function assistente() {
+    wz = {};
+    wtela('CERTIFICADO DO ITAÚ', '<div class="pxquem" style="text-align:left">O Itaú só deixa o sistema receber Pix com um <b>certificado</b> (dois arquivos). Ele é gerado aqui, com o token que o Itaú mandou, e fica guardado no servidor da loja. <b>O que você recebeu do Itaú?</b></div>' +
+      '<div class="pxopts">' +
+      '<button type="button" data-w="cifrado"><b>E-mail "Credenciais Itaú"</b><span>Com Client ID, Token temporário e Chave de sessão, em textos longos e embaralhados.</span></button>' +
+      '<button type="button" data-w="claro"><b>Client ID e token temporário</b><span>Já legíveis (o gerente passou direto).</span></button>' +
+      '<button type="button" data-w="nada"><b>Ainda não recebi nada</b><span>O Itaú pede antes uma "chave pública" da loja.</span></button></div>' +
+      '<div class="pxaviso">O token temporário vale <b>7 dias</b> e serve uma vez só. Não mande os tokens por WhatsApp nem pelo chat.</div>' +
+      '<div class="pxbtns" style="grid-template-columns:1fr"><button type="button" class="pxvolta">Voltar</button></div>');
+    tela.querySelectorAll('[data-w]').forEach(b => b.onclick = () => ({cifrado:passoCifrado, claro:() => passoGerar(), nada:passoPar})[b.dataset.w]());
+  }
+  function passoPar(msg) {
+    wtela('CHAVE PÚBLICA PARA O ITAÚ', '<ol class="pxpassos"><li>Toque em <b>Gerar e baixar</b>. Vão baixar dois arquivos: <b>public.pem</b> e <b>private.pem</b>.</li>' +
+      '<li>Mande <b>só a public.pem</b> por e-mail ao seu gerente do Itaú, pedindo as credenciais da <b>API Pix</b> (Client ID e token temporário).</li>' +
+      '<li>Guarde a <b>private.pem</b> numa pasta segura e não mande a ninguém. Você vai usá-la aqui quando chegar o e-mail "Credenciais Itaú".</li></ol>' +
+      (msg ? '<div class="pxquem" style="text-align:left;color:#13804e;font-weight:700">' + esc(msg) + '</div>' : '') +
+      '<div class="pxbtns"><button type="button" class="pxvolta">Voltar</button><button type="button" class="pxok">Gerar e baixar</button></div>', assistente);
+    tela.querySelector('.pxok').onclick = async e => {
+      e.currentTarget.disabled = true;
+      try { const p = await W.mauroItauCert.gerarPar(); baixa('private.pem', p.privada); setTimeout(() => baixa('public.pem', p.publica), 400); passoPar('Pronto: os dois arquivos foram baixados (veja a pasta Downloads).'); }
+      catch (er) { passoPar(''); }
+    };
+  }
+  function passoCifrado(erro) {
+    wtela('ABRIR O E-MAIL DO ITAÚ', '<div class="pxquem" style="text-align:left">Copie do e-mail "Credenciais Itaú" e cole aqui. Tudo é aberto <b>neste aparelho</b>.</div>' +
+      '<div class="pxcfg"><label>Client ID (embaralhado)<textarea id="wzC" rows="2" spellcheck="false"></textarea></label>' +
+      '<label>Token temporário (embaralhado)<textarea id="wzT" rows="3" spellcheck="false"></textarea></label>' +
+      '<label>Chave de sessão<textarea id="wzS" rows="3" spellcheck="false"></textarea></label>' +
+      '<label>Arquivo private.pem <small style="font-weight:400">(o que foi gerado junto com a public.pem mandada ao Itaú)</small><input id="wzP" type="file" accept=".pem,.key,.txt"></label></div>' +
+      '<div class="pxerr">' + (erro ? esc(erro) : '') + '</div>' +
+      '<div class="pxbtns"><button type="button" class="pxvolta">Voltar</button><button type="button" class="pxok">Abrir</button></div>', assistente);
+    tela.querySelector('.pxok').onclick = async e => {
+      e.currentTarget.disabled = true;
+      try {
+        const r = await W.mauroItauCert.decifrar({clientId:byId('wzC').value, token:byId('wzT').value, sessao:byId('wzS').value, privada:await lerArq(byId('wzP').files[0])});
+        wz = r; passoGerar('', true);
+      } catch (er) { passoCifrado(er.msg || 'Não deu para abrir. Confira os textos e o arquivo.'); }
+    };
+  }
+  function passoGerar(erro, aberto) {
+    const c = ler();
+    wtela('GERAR O CERTIFICADO', (aberto ? '<div class="pxestado pxon"><span class="pxdot2"></span>E-mail aberto: Client ID e token prontos.</div>' : '') +
+      '<div class="pxcfg"><label>Client ID<input id="wzId" autocomplete="off" spellcheck="false" value="' + esc(wz.clientId || '') + '"></label>' +
+      '<label>Token temporário<input id="wzTk" type="password" autocomplete="off" value="' + esc(wz.token || '') + '"></label>' +
+      '<div class="pxrow"><label>Nome da loja<input id="wzOu" value="MAURO RACOES"></label><label>Cidade / UF<input id="wzCi" value="CAMPINA GRANDE / PB"></label></div>' +
+      '<label>Chave Pix que recebe<input id="wzCh" value="' + esc(normChave((itauSt && itauSt.chave) || c.chave)) + '"></label></div>' +
+      '<div class="pxerr" id="wzE">' + (erro ? esc(erro) : '') + '</div>' +
+      '<div class="pxquem" style="text-align:left">Ao tocar em <b>Gerar certificado</b>, este aparelho cria a chave e o pedido, e o servidor da loja leva ao Itaú. O certificado e a senha da API voltam e ficam guardados cifrados (valem para o PDV e o site).</div>' +
+      '<div class="pxbtns"><button type="button" class="pxvolta">Voltar</button><button type="button" class="pxok">Gerar certificado</button></div>', assistente);
+    tela.querySelector('.pxok').onclick = async e => {
+      const b = e.currentTarget, id = byId('wzId').value.trim(), tk = byId('wzTk').value.replace(/\s+/g, ''), [ci, uf] = byId('wzCi').value.split('/');
+      if (!id || !tk) { byId('wzE').textContent = 'Preencha o Client ID e o token temporário.'; return; }
+      b.disabled = true; b.textContent = 'Gerando…';
+      try {
+        const {csr, key} = await W.mauroItauCert.gerarCSR({clientId:id, ou:byId('wzOu').value, cidade:ci, uf:uf || 'PB'});
+        const r = await adm({action:'gerar_cert', client_id:id, token:tk, csr, key, chave:normChave(byId('wzCh').value)});
+        if (!r.ok) { wz = {clientId:id, token:tk}; return passoGerar(r.msg || 'O Itaú não gerou o certificado.'); }
+        wz = {}; itauSt = r; localStorage.removeItem(AUTO); chaves(r.msg);
+      } catch (er) {
+        if (er.motivo === 'codigo') return pedeCodigo();
+        wz = {clientId:id, token:tk}; passoGerar(er.msg || (er.motivo === 'dono' ? 'Só o dono pode gerar o certificado.' : 'Sem resposta do servidor. Tente de novo.'));
+      }
+    };
   }
   function pedeCodigo(erro) {
     tela.innerHTML = '<div class="pxbox"><div class="pxtop">' + ICON + 'CÓDIGO DO CELULAR</div>' +
