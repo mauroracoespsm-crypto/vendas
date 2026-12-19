@@ -39,6 +39,11 @@ app/pix.js            QR do Pix no PDV (injetado pelo app/index.html; pdv.html i
                       Só com o token do Itaú: assistente "Gerar o certificado aqui" (app/itau-cert.js gera par de chaves/CSR no
                       aparelho e abre o e-mail "Credenciais Itaú"; ação 'gerar_cert' da função pix chama sts.itau.com.br
                       /seguranca/v1/certificado/solicitacao e guarda tudo no Vault). Teste: tests/itau_cert_test.py.
+app/impressao.js      Notinha do tablet/celular saindo na impressora do computador (injetado pelo app/index.html). Configurações →
+                      "Impressão da notinha" por aparelho (localStorage mauro.impressao: aqui | enviar | estacao). Fila na tabela
+                      pdv_impressao (migration 019, login da Nuvem do PDV); o computador "estacao" pega com rpc pdv_impressao_pegar
+                      a cada 3 s (relógio num Worker) e imprime com o papel/letra dele; HTML limpo antes de imprimir. Sem janela
+                      "Imprimir" só com Chrome aberto com --kiosk-printing. Teste: tests/impressao_test.py.
 online/seed.json/.sql Config padrão + 26 produtos de exemplo (p01–p26), já carregados no banco
 supabase/migrations/  001–006, todas JÁ APLICADAS no projeto
 tests/                Testes Playwright (Python). mock_sb.py simula o Supabase; o supabase-js UMD 2.119.2 é servido
