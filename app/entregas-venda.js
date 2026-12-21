@@ -71,7 +71,7 @@
     for (const d of state.current || []) {
       if (d.cancelled) continue;
       const s = vendaDe(d); if (!s || s.cancelada) continue;
-      const cb = cobranca(s);
+      const cb = d.ifood ? {pay:'pago'} : cobranca(s); // pedido do iFood: a plataforma já cobrou, não há valor a cobrar
       if (d.pdv === s.id) { if (d.pdvV !== vale(s)) muda.push([d.id, s, cb]); }
       else if (!d.pdv && d.due === undefined) muda.push([d.id, s, cb]); // valor a cobrar vazio: a venda manda, mesmo se a equipe já escolheu o pagamento
     }

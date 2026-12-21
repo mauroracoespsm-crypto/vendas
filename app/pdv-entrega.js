@@ -20,14 +20,16 @@
 .enbox .encampos label{margin:0;font-size:.88rem}.enbox .encampos input{display:block;width:100%;margin-top:.25rem}
 .enbox .eninfo{grid-column:1/-1;margin:0;font-size:.85rem;color:#555}
 .enbox .eninfo b.n{background:#172187;color:#fff;border-radius:7px;padding:.05rem .4rem;margin-right:.3rem}
-.enbox .eninfo.warn{color:#8a5a00}`;
+.enbox .eninfo.warn{color:#8a5a00}.enbox .eninfo[hidden],.enbox label[hidden]{display:none}.enbox .enifood{color:#a1222f;font-weight:600}`;
   D.head.appendChild(css);
 
   /* estado da venda que está sendo montada; sobrevive a redesenhos da tela */
   let ent = {on:false, n:'', taxa:''}, carregadaDe = null, gravando = false;
   const limpa = () => { ent = {on:false, n:'', taxa:''}; };
   const numero = () => { const v = parseInt(String(ent.n).replace(/\D/g, ''), 10); return ent.on && v > 0 && v < 1000000 ? v : 0; };
-  const taxa = () => ent.on ? Math.max(0, r2(m0(ent.taxa) || 0)) : 0;
+  /* no iFood quem cobra a taxa de entrega é a plataforma: pagamento iFood no PDV ou entrega marcada "Pedido do iFood" */
+  const ehIfood = () => { const p = D.querySelector('input[name=pay]:checked'); if (p && p.value === 'iFood') return true; const e = numero() && achaEntrega(numero()); return !!(e && e.ifood); };
+  const taxa = () => ent.on && !ehIfood() ? Math.max(0, r2(m0(ent.taxa) || 0)) : 0;
 
   /* procura a entrega de hoje com esse número no aparelho (aba Entregas guarda no mesmo navegador) */
   function achaEntrega(num) {
@@ -53,8 +55,8 @@
     box.innerHTML = '<label class="enchk"><input type="checkbox" id="enOn"' + (ent.on ? ' checked' : '') + '>🛵 É entrega</label>' +
       '<div class="encampos" id="enCampos"' + (ent.on ? '' : ' hidden') + '>' +
       '<label>Nº da entrega<input id="enNum" inputmode="numeric" maxlength="6" placeholder="Ex.: 7" autocomplete="off"></label>' +
-      '<label>Taxa de entrega (R$)<input id="enTaxa" inputmode="decimal" maxlength="9" placeholder="0,00" autocomplete="off"></label>' +
-      '<p class="eninfo" id="enInfo"></p></div>';
+      '<label id="enTaxaBox">Taxa de entrega (R$)<input id="enTaxa" inputmode="decimal" maxlength="9" placeholder="0,00" autocomplete="off"></label>' +
+      '<p class="eninfo enifood" id="enIfood" hidden>No iFood a taxa de entrega é cobrada pela plataforma.</p><p class="eninfo" id="enInfo"></p></div>';
     chips.after(box);
     byId('enNum').value = ent.n; byId('enTaxa').value = ent.taxa;
     byId('enOn').addEventListener('change', e => {
@@ -74,6 +76,7 @@
   wrap('calc', function (o, a) { const r = o.apply(this, a), t = taxa(); return t && cart.length ? {...r, total:r2(r.total + t)} : r; });
   wrap('totals', function (o, a) {
     const r = o.apply(this, a), t = taxa(), el = byId('sSub');
+    const tb = byId('enTaxaBox'), ifd = ehIfood(); if (tb) { tb.hidden = ifd; byId('enIfood').hidden = !ifd; }
     if (el && t && cart.length) { const {sub, desc} = W.calc(); el.textContent = 'Produtos ' + brl(sub) + (desc ? ' − desconto ' + brl(desc) : '') + ' + taxa de entrega ' + brl(t); }
     return r;
   });

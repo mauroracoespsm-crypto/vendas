@@ -16,7 +16,8 @@ DS=2 if len(sys.argv)>1 else 1
 ENT="""()=>{ const id=()=>crypto.randomUUID(); const d=today();
   save(x=>{ x.current.push({id:id(),address:'Rua Augusto Borborema, 210',meters:2300,rate:x.rate||150,date:d,time:'10:42',cancelled:false,seq:7,client:'Maria Souza'});
             x.current.push({id:id(),address:'Av. Brasília, 1500 - Ap 302',meters:null,rate:x.rate||150,date:d,time:'10:55',cancelled:false,seq:8});
-            x.current.push({id:id(),address:'Rua Pedro Brasil, 381',meters:1000,rate:x.rate||150,date:d,time:'11:45',cancelled:false,seq:9,pay:'cartao'}); }); }"""
+            x.current.push({id:id(),address:'Rua Pedro Brasil, 381',meters:1000,rate:x.rate||150,date:d,time:'11:45',cancelled:false,seq:9,pay:'cartao'});
+            x.current.push({id:id(),address:'Rua do iFood, 10',meters:1000,rate:x.rate||150,date:d,time:'12:00',cancelled:false,seq:10,ifood:'12345678'}); }); }"""
 ok=True
 def chk(c, msg):
     global ok
@@ -30,7 +31,7 @@ with sync_playwright() as p:
         pg.goto('https://loja.test/app/index.html#entregas'); pg.wait_for_timeout(2500)
         fe=[f for f in pg.frames if f.url.endswith('entregas.html')][0]
         fe.evaluate(ENT); pg.wait_for_timeout(300)
-        chk(fe.locator('.evnum').count()==3 and '#007' in fe.inner_text('#currentRows'), nome+': número #007/#008 na lista das Entregas')
+        chk(fe.locator('.evnum').count()==4 and '#007' in fe.inner_text('#currentRows'), nome+': número #007/#008 na lista das Entregas')
         pg.evaluate("location.hash='#pdv'"); pg.wait_for_timeout(1500)
         fr=[f for f in pg.frames if f.url.endswith('pdv.html')][0]
         fr.evaluate("()=>{loadDemo(); abrirCaixa(45); showTab('pdv'); for(const i of [1,4]){const p=products[i]; addCart(p.id,p.apres[0].id);} escolhePag('Dinheiro'); const f=document.getElementById('feedback'); if(f){f.textContent='';f.className=''}}")
@@ -78,6 +79,18 @@ with sync_playwright() as p:
         fr.check('#enOn'); fr.fill('#enNum','9'); fr.fill('#enTaxa','4'); fr.evaluate("finishSale(); document.getElementById('dlg').close()"); pg.wait_for_timeout(800)
         s=fr.evaluate("sales[sales.length-1]"); d=fe.evaluate("state.current.find(x=>x.seq===9)")
         chk(d.get('pay')=='cartao' and d.get('due')==round(s['total']*100), nome+f": entrega com pagamento já escolhido recebe o valor ({d.get('due')})")
+        # iFood: a taxa de entrega é da plataforma
+        fr.evaluate("()=>{const g=document.getElementById('dlg'); if(g.open) g.close(); const p=products[1]; addCart(p.id,p.apres[0].id); escolhePag('Dinheiro');}")
+        fr.check('#enOn'); fr.fill('#enNum','8'); fr.fill('#enTaxa','5'); sub=fr.evaluate("calc().sub")
+        chk(abs(fr.evaluate("calc().total")-sub-5)<1e-9 and fr.is_visible('#enTaxa'), nome+': entrega normal soma a taxa')
+        fr.evaluate("escolhePag('iFood')"); pg.wait_for_timeout(200)
+        chk(abs(fr.evaluate("calc().total")-sub)<1e-9 and not fr.is_visible('#enTaxa') and fr.is_visible('#enIfood'), nome+': pagamento iFood esconde a taxa e não soma')
+        if nome=='computador': fr.locator('#enBox').scroll_into_view_if_needed(); pg.screenshot(path=f'{OUT}/4-ifood-sem-taxa-{nome}.png')
+        fr.evaluate("escolhePag('Dinheiro')"); fr.fill('#enNum','10'); pg.wait_for_timeout(200)
+        chk(abs(fr.evaluate("calc().total")-sub)<1e-9 and fr.is_visible('#enIfood'), nome+': entrega "Pedido do iFood" também não soma taxa')
+        fr.evaluate("finishSale(); document.getElementById('dlg').close()"); pg.wait_for_timeout(800)
+        s=fr.evaluate("sales[sales.length-1]"); d=fe.evaluate("state.current.find(x=>x.seq===10)")
+        chk('taxaEnt' not in s and s.get('entrega')==10 and d.get('pay')=='pago' and 'due' not in d, nome+': venda sem taxa e entrega do iFood fica "já pago", sem valor a cobrar')
         chk(not errs, nome+f': sem erros na página {errs}')
         ctx.close()
     b.close()
