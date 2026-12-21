@@ -17,7 +17,7 @@ ok=True
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/opt/pw-browsers/chromium')
     for nome in SIZES:
-        ctx=b.new_context(device_scale_factor=DS, timezone_id='America/Fortaleza', locale='pt-BR', **SIZES[nome])
+        ctx=b.new_context(permissions=['clipboard-read','clipboard-write'], device_scale_factor=DS, timezone_id='America/Fortaleza', locale='pt-BR', **SIZES[nome])
         ctx.route('https://loja.test/**',route); ctx.route(lambda u: 'loja.test' not in u, lambda r: r.abort()); ctx.add_init_script(INIT)
         pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e: errs.append(str(e)))
         pg.goto('https://loja.test/app/index.html'); pg.wait_for_timeout(2500)
@@ -27,13 +27,16 @@ with sync_playwright() as p:
         fr.click('#wvBtn'); pg.wait_for_timeout(300)
         fr.fill('#wvFone','83998765432'); pg.wait_for_timeout(200)
         print(nome,'fone formatado:',fr.input_value('#wvFone'))
-        fr.locator('#wvGo').scroll_into_view_if_needed(); pg.wait_for_timeout(300)
+        fr.click('#wvCopy'); pg.wait_for_timeout(300)
+        cl=pg.evaluate("()=>navigator.clipboard.readText()"); print(nome,'copiou:',fr.inner_text('#wvCopy'),'| linhas:',cl.count('\n'))
+        ok&= 'Copiada' in fr.inner_text('#wvCopy') and cl==fr.input_value('#wvMsg') and cl.count('\n')>8
+        fr.locator("#wvMsg").scroll_into_view_if_needed(); pg.wait_for_timeout(300)
         pg.screenshot(path=f'{OUT}/1-venda-finalizada-{nome}.png')
         fr.click('#wvGo'); pg.wait_for_timeout(300)
         u=pg.evaluate("()=>window.__abriu||[]")
         ok&= len(u)==1 and u[0].startswith('https://wa.me/5583998765432?text=')
         txt=unquote(u[0].split('text=')[1]); print(txt)
-        ok&= 'Itens:' in txt and 'Total:' in txt and 'Pagamento:' in txt and 'troco' in txt
+        ok&= 'ITENS' in txt and 'TOTAL:' in txt and 'Pagamento:' in txt and 'Troco:' in txt
         if nome=='computador': open(f'{OUT}/mensagem.txt','w').write(txt)
         # detalhes da venda (tela Vendas)
         fr.evaluate("()=>{document.getElementById('dlg').close(); openVenda(sales[sales.length-1].id)}"); pg.wait_for_timeout(500)
