@@ -1002,6 +1002,51 @@ function guarded(callback) {
 }
 let selectedSuggestion = null;
 let bairroOverride = null;
+// Endereço colado do iFood: "Rua, número - complemento - referência - bairro - cidade".
+// Fica "Rua, número - bairro" no Endereço; complemento e referência vão para os campos deles.
+function splitIfoodAddress(text) {
+  const parts = String(text).replace(/\s+/g, ' ').trim().split(/\s+[-–]\s+/).map(part => part.trim()).filter(Boolean);
+  const city = normalize(routeSettings().city.split(',')[0]);
+  const isCity = part => { const name = normalize(part.replace(/[\/,]\s*[a-z]{2}$/i, '')); return name === city || name === 'campina grande'; };
+  let foundCity = false;
+  while (parts.length > 2) {
+    const last = parts[parts.length - 1];
+    if (/^[A-Za-z]{2}$/.test(last) || /^(cep\s*)?\d{5}-?\d{3}$/i.test(last)) { parts.pop(); continue; }
+    if (isCity(last)) { parts.pop(); foundCity = true; continue; }
+    break;
+  }
+  if (!foundCity || parts.length < 2 || !/\d|s\/?n\b/i.test(parts[0])) return null;
+  const middle = parts.slice(1, -1);
+  const looksComp = part => /\b(ap|apt|apto|apart\w*|bl|bloco|casa|sala|lote|lt|qd|quadra|andar|torre|cond\w*|edf|edif\w*|res|residencial|fundos|t[eé]rreo|kitnet|box|loja|galp[aã]o)\b/i.test(part) || /^\d+[A-Za-z]?$/.test(part);
+  const looksRef = part => /^(prox|perto|em frente|frente|ao lado|vizinh|esquina|atras|depois|antes|entrada|na rua|ref)/.test(normalize(part));
+  let comp = '';
+  const refs = [];
+  middle.forEach((part, index) => {
+    const asComp = !comp && part.length <= 60 && !looksRef(part) && (looksComp(part) || index === 0);
+    if (asComp) comp = part; else refs.push(part);
+  });
+  return {address:parts[0] + ' - ' + parts[parts.length - 1], comp, ref:refs.join(', ')};
+}
+function applyIfoodAddress(text) {
+  const found = splitIfoodAddress(text);
+  if (!found) return false;
+  $('address').value = found.address;
+  if (found.comp || found.ref) $('fComp').value = found.comp;
+  if (found.ref && found.ref.length <= 120) $('fRef').value = found.ref;
+  else if (found.ref) {
+    $('fRef').value = '';
+    const obs = $('fObs');
+    if (obs) obs.value = ('Referência: ' + found.ref + (obs.value.trim() ? '. ' + obs.value.trim() : '')).slice(0, 300);
+  }
+  $('address').dispatchEvent(new Event('input', {bubbles:true}));
+  feedback('Endereço do iFood separado: complemento e referência foram para os campos deles. Confira.');
+  return true;
+}
+$('address').addEventListener('paste', event => {
+  const text = event.clipboardData?.getData('text') ?? '';
+  if (splitIfoodAddress(text)) { event.preventDefault(); applyIfoodAddress(text); }
+});
+$('address').addEventListener('blur', () => { applyIfoodAddress($('address').value); });
 $('address').addEventListener('input', () => {
   if (selectedSuggestion !== null && $('distance').value === selectedSuggestion) { $('distance').value = ''; }
   selectedSuggestion = null;
