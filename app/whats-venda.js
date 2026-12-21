@@ -23,10 +23,14 @@ button.wvcopy.ok{background:#e3f6e9!important;color:#17663a!important;border-col
     /* eslint-disable no-undef */
     const gr = i => i.tipo === 'granel' || i.tipo === 'kg';
     const nomeItem = i => gr(i) ? itemLinha(i) : i.qtd + 'x ' + i.nome + (itemDesc(i) ? ' (' + itemDesc(i).replace(/\s*·\s*/g, ' ') + ')' : '');
-    const L = ['*' + (cfg.nome || 'Mauro Rações') + '*', 'Venda nº ' + pad(s.n), dt(s.at).replace(',', ' às'), '', '*ITENS*'];
+    const L = ['*' + (cfg.nome || 'Mauro Rações') + '*', 'Venda nº ' + pad(s.n)];
+    if (s.entrega) L.push('Entrega nº #' + String(s.entrega).padStart(3, '0'));
+    L.push(dt(s.at).replace(',', ' às'), '', '*ITENS*');
     for (const i of s.itens) { L.push('▪️ ' + nomeItem(i)); L.push('      ' + brl(i.total)); }
     L.push('');
-    if (s.desc) { L.push('Subtotal: ' + brl(s.sub)); L.push('Desconto: -' + brl(s.desc)); }
+    if (s.desc || s.taxaEnt) L.push('Subtotal: ' + brl(s.sub));
+    if (s.desc) L.push('Desconto: -' + brl(s.desc));
+    if (s.taxaEnt) L.push('Taxa de entrega: ' + brl(s.taxaEnt));
     L.push('*TOTAL: ' + brl(s.total) + '*');
     const partes = typeof partesPag === 'function' && s.pag === 'Dividido' ? partesPag(s) : null;
     if (partes) { L.push('Pagamento:'); for (const p of partes) L.push('      ' + p.pag + (p.parc > 1 ? ' ' + p.parc + 'x' : '') + ': ' + brl(p.valor)); }
