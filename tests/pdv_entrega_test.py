@@ -1,0 +1,77 @@
+# Requer: pip install playwright. Uso: python3 tests/pdv_entrega_test.py [pasta_dos_prints]
+# PDV + Entregas ligados: nº da entrega e taxa de entrega no PDV (app/pdv-entrega.js), venda aparecendo na aba Entregas
+# com o número em destaque e o valor a cobrar preenchido (app/entregas-venda.js).
+import sys, os, mimetypes, json
+from urllib.parse import urlparse
+from playwright.sync_api import sync_playwright
+ROOT='/home/user/vendas'; OUT=sys.argv[1] if len(sys.argv)>1 else '/tmp/pdv-entrega'; os.makedirs(OUT, exist_ok=True)
+def route(r):
+    p=urlparse(r.request.url).path.lstrip('/') or 'index.html'; f=os.path.join(ROOT,p)
+    if os.path.isdir(f): f=os.path.join(f,'index.html')
+    if not os.path.exists(f): return r.fulfill(status=404, body='')
+    r.fulfill(status=200, body=open(f,'rb').read(), content_type=mimetypes.guess_type(f)[0] or 'application/octet-stream')
+SIZES={'computador':dict(viewport={'width':1366,'height':768}),
+       'celular':dict(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,user_agent='Mozilla/5.0 (Linux; Android 13; SM-A145M) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36')}
+DS=2 if len(sys.argv)>1 else 1
+ENT="""()=>{ const id=()=>crypto.randomUUID(); const d=today();
+  save(x=>{ x.current.push({id:id(),address:'Rua Augusto Borborema, 210',meters:2300,rate:x.rate||150,date:d,time:'10:42',cancelled:false,seq:7,client:'Maria Souza'});
+            x.current.push({id:id(),address:'Av. Brasília, 1500 - Ap 302',meters:null,rate:x.rate||150,date:d,time:'10:55',cancelled:false,seq:8}); }); }"""
+ok=True
+def chk(c, msg):
+    global ok
+    print(('ok   ' if c else 'FALHA ')+msg); ok&=bool(c)
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/opt/pw-browsers/chromium')
+    for nome in SIZES:
+        ctx=b.new_context(device_scale_factor=DS, timezone_id='America/Fortaleza', locale='pt-BR', **SIZES[nome])
+        ctx.route('https://loja.test/**',route); ctx.route(lambda u: 'loja.test' not in u, lambda r: r.abort())
+        pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e: errs.append(str(e)))
+        pg.goto('https://loja.test/app/index.html#entregas'); pg.wait_for_timeout(2500)
+        fe=[f for f in pg.frames if f.url.endswith('entregas.html')][0]
+        fe.evaluate(ENT); pg.wait_for_timeout(300)
+        chk(fe.locator('.evnum').count()==2 and '#007' in fe.inner_text('#currentRows'), nome+': número #007/#008 na lista das Entregas')
+        pg.evaluate("location.hash='#pdv'"); pg.wait_for_timeout(1500)
+        fr=[f for f in pg.frames if f.url.endswith('pdv.html')][0]
+        fr.evaluate("()=>{loadDemo(); abrirCaixa(45); showTab('pdv'); for(const i of [1,4]){const p=products[i]; addCart(p.id,p.apres[0].id);} escolhePag('Dinheiro'); const f=document.getElementById('feedback'); if(f){f.textContent='';f.className=''}}")
+        pg.wait_for_timeout(400)
+        sub=fr.evaluate("calc().total"); chk(fr.locator('#enBox').count()==1 and fr.locator('#enCampos').is_hidden(), nome+': caixa "É entrega" fechada por padrão')
+        fr.check('#enOn'); fr.fill('#enNum','7'); fr.fill('#enTaxa','6,00'); pg.wait_for_timeout(300)
+        tot=fr.evaluate("calc().total"); chk(abs(tot-sub-6)<1e-9, f'{nome}: taxa soma no total ({sub} + 6 = {tot})')
+        chk('Borborema' in fr.inner_text('#enInfo'), nome+': mostra o endereço da entrega #007')
+        chk('taxa de entrega' in fr.inner_text('#sSub'), nome+': linha "Produtos + taxa de entrega"')
+        fr.fill('#sRec','200'); fr.evaluate("totals()")
+        fr.locator('#enBox').scroll_into_view_if_needed(); pg.wait_for_timeout(300)
+        pg.screenshot(path=f'{OUT}/1-pdv-entrega-{nome}.png')
+        fr.evaluate("finishSale()"); pg.wait_for_timeout(600)
+        s=fr.evaluate("sales[sales.length-1]")
+        chk(s.get('entrega')==7 and s.get('taxaEnt')==6 and abs(s['total']-tot)<1e-9, nome+': venda guardou nº 7 e taxa 6')
+        chk('Taxa de entrega' in fr.inner_text('#dlg') and '#007' in fr.inner_text('#dlg'), nome+': "Venda finalizada!" mostra entrega e taxa')
+        pg.screenshot(path=f'{OUT}/2-venda-finalizada-{nome}.png')
+        chk('Taxa de entrega: R$' in fr.evaluate("mauroWhatsVendaTexto(sales[sales.length-1])"), nome+': mensagem do WhatsApp com a taxa')
+        fr.evaluate("()=>{window.print=()=>{window.__cp=document.getElementById('cupom').innerText}; printSale(sales[sales.length-1])}")
+        cp=fr.evaluate("window.__cp||''"); chk('TAXA DE ENTREGA' in cp and 'Entrega Nº: #007' in cp, nome+': cupom com taxa e nº da entrega')
+        chk(fr.locator('#enOn').count()==1 and not fr.is_checked('#enOn'), nome+': próxima venda começa sem entrega')
+        fr.evaluate("document.getElementById('dlg').close()")
+        pg.wait_for_timeout(800)
+        d=fe.evaluate("state.current.find(x=>x.seq===7)")
+        chk(d.get('pay')=='dinheiro' and d.get('due')==round(tot*100) and d.get('cashFor')==20000, nome+f": entrega #007 ficou 'cobrar {d.get('due')} em dinheiro, troco p/ {d.get('cashFor')}'")
+        pg.evaluate("location.hash='#entregas'"); pg.wait_for_timeout(1200)
+        chk('Venda do PDV' in fe.inner_text('#currentRows'), nome+': linha mostra "Venda do PDV"')
+        fe.locator('.evpdv').first.scroll_into_view_if_needed(); pg.wait_for_timeout(300)
+        pg.screenshot(path=f'{OUT}/3-entregas-com-venda-{nome}.png')
+        # editar a venda: taxa 8 e pagamento no débito → entrega acompanha
+        pg.evaluate("location.hash='#pdv'"); pg.wait_for_timeout(800)
+        fr.evaluate("editSale(sales[sales.length-1].id)"); pg.wait_for_timeout(300)
+        chk(fr.is_checked('#enOn') and fr.input_value('#enNum')=='7' and fr.input_value('#enTaxa')=='6,00', nome+': edição carrega nº e taxa')
+        fr.fill('#enTaxa','8'); fr.evaluate("escolhePag('Débito'); finishSale()"); pg.wait_for_timeout(800)
+        s=fr.evaluate("sales[sales.length-1]"); d=fe.evaluate("state.current.find(x=>x.seq===7)")
+        chk(s['taxaEnt']==8 and d.get('pay')=='cartao' and d.get('due')==round(s['total']*100) and 'cashFor' not in d, nome+': edição atualiza a entrega (cartão, novo valor)')
+        # equipe muda o pagamento na entrega: não é desfeito
+        fe.evaluate("save(x=>{const e=x.current.find(y=>y.seq===7); e.pay='pago'; delete e.due;})"); pg.wait_for_timeout(300)
+        fe.evaluate("()=>{dispatchEvent(new StorageEvent('storage',{key:'mauro.pdv.sales'}))}"); pg.wait_for_timeout(300)
+        chk(fe.evaluate("state.current.find(x=>x.seq===7).pay")=='pago', nome+': mudança feita pela equipe fica')
+        chk(fe.evaluate("state.current.find(x=>x.seq===8).pay") is None, nome+': entrega #008 sem venda não mexe')
+        chk(not errs, nome+f': sem erros na página {errs}')
+        ctx.close()
+    b.close()
+print('OK' if ok else 'FALHOU'); sys.exit(0 if ok else 1)
