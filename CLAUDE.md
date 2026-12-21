@@ -45,8 +45,8 @@ app/impressao.js      Notinha do tablet/celular saindo na impressora do computad
                       a cada 3 s (relógio num Worker) e imprime com o papel/letra dele; HTML limpo antes de imprimir. Sem janela
                       "Imprimir" só com Chrome aberto com --kiosk-printing. Teste: tests/impressao_test.py.
 app/whats-venda.js    Notinha da venda do PDV pelo WhatsApp (injetado pelo app/index.html): botão "Mandar no WhatsApp" na
-                      "Venda finalizada!" e nos detalhes da venda; pede o celular (opcional) e abre wa.me com itens, total e
-                      pagamento. Nada é enviado sozinho. Teste: tests/whats_venda_test.py.
+                      "Venda finalizada!" e nos detalhes da venda; mostra a mensagem (itens, total, pagamento) com botão
+                      "Copiar mensagem" para colar no WhatsApp (dono pediu sem "Abrir WhatsApp"). Teste: tests/whats_venda_test.py.
 online/seed.json/.sql Config padrão + 26 produtos de exemplo (p01–p26), já carregados no banco
 supabase/migrations/  001–006, todas JÁ APLICADAS no projeto
 tests/                Testes Playwright (Python). mock_sb.py simula o Supabase; o supabase-js UMD 2.119.2 é servido
