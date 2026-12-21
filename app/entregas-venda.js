@@ -1,7 +1,7 @@
 /* Venda do PDV dentro da aba Entregas (21/12/2026). Injetado pelo index.html na aba Entregas; o entregas.html continua intocado.
    1) Cada entrega da lista mostra o número do dia em destaque (#007), o mesmo que sai na notinha e no roteiro.
    2) Quando o PDV finaliza uma venda com "É entrega" e o nº da entrega (pdv-entrega.js), a linha mostra
-      "Venda do PDV nº … · R$ … · forma de pagamento" e, se a entrega ainda não tinha pagamento informado, preenche:
+      "Venda do PDV nº … · R$ … · forma de pagamento" e, se o "Valor a cobrar" da entrega está vazio, preenche pagamento e valor:
       Dinheiro → "cobrar na entrega" com o valor (e o troco para quanto, se o caixa digitou o valor recebido);
       Débito/Crédito → "levar a maquininha" com o valor; Pix/iFood → "já pago". Assim a notinha do motoboy sai certa.
    As vendas vêm do PDV deste aparelho (localStorage mauro.pdv.sales, que a Nuvem do PDV mantém em dia). */
@@ -73,7 +73,7 @@
       const s = vendaDe(d); if (!s || s.cancelada) continue;
       const cb = cobranca(s);
       if (d.pdv === s.id) { if (d.pdvV !== vale(s)) muda.push([d.id, s, cb]); }
-      else if (!d.pdv && !d.pay && d.due === undefined) muda.push([d.id, s, cb]);
+      else if (!d.pdv && d.due === undefined) muda.push([d.id, s, cb]); // valor a cobrar vazio: a venda manda, mesmo se a equipe já escolheu o pagamento
     }
     if (!muda.length) return;
     try {

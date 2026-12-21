@@ -15,7 +15,8 @@ SIZES={'computador':dict(viewport={'width':1366,'height':768}),
 DS=2 if len(sys.argv)>1 else 1
 ENT="""()=>{ const id=()=>crypto.randomUUID(); const d=today();
   save(x=>{ x.current.push({id:id(),address:'Rua Augusto Borborema, 210',meters:2300,rate:x.rate||150,date:d,time:'10:42',cancelled:false,seq:7,client:'Maria Souza'});
-            x.current.push({id:id(),address:'Av. Brasília, 1500 - Ap 302',meters:null,rate:x.rate||150,date:d,time:'10:55',cancelled:false,seq:8}); }); }"""
+            x.current.push({id:id(),address:'Av. Brasília, 1500 - Ap 302',meters:null,rate:x.rate||150,date:d,time:'10:55',cancelled:false,seq:8});
+            x.current.push({id:id(),address:'Rua Pedro Brasil, 381',meters:1000,rate:x.rate||150,date:d,time:'11:45',cancelled:false,seq:9,pay:'cartao'}); }); }"""
 ok=True
 def chk(c, msg):
     global ok
@@ -29,7 +30,7 @@ with sync_playwright() as p:
         pg.goto('https://loja.test/app/index.html#entregas'); pg.wait_for_timeout(2500)
         fe=[f for f in pg.frames if f.url.endswith('entregas.html')][0]
         fe.evaluate(ENT); pg.wait_for_timeout(300)
-        chk(fe.locator('.evnum').count()==2 and '#007' in fe.inner_text('#currentRows'), nome+': número #007/#008 na lista das Entregas')
+        chk(fe.locator('.evnum').count()==3 and '#007' in fe.inner_text('#currentRows'), nome+': número #007/#008 na lista das Entregas')
         pg.evaluate("location.hash='#pdv'"); pg.wait_for_timeout(1500)
         fr=[f for f in pg.frames if f.url.endswith('pdv.html')][0]
         fr.evaluate("()=>{loadDemo(); abrirCaixa(45); showTab('pdv'); for(const i of [1,4]){const p=products[i]; addCart(p.id,p.apres[0].id);} escolhePag('Dinheiro'); const f=document.getElementById('feedback'); if(f){f.textContent='';f.className=''}}")
@@ -71,6 +72,12 @@ with sync_playwright() as p:
         fe.evaluate("()=>{dispatchEvent(new StorageEvent('storage',{key:'mauro.pdv.sales'}))}"); pg.wait_for_timeout(300)
         chk(fe.evaluate("state.current.find(x=>x.seq===7).pay")=='pago', nome+': mudança feita pela equipe fica')
         chk(fe.evaluate("state.current.find(x=>x.seq===8).pay") is None, nome+': entrega #008 sem venda não mexe')
+        # entrega cadastrada já com "Cartão, levar a maquininha" e valor vazio (caso real #009): a venda preenche o valor
+        pg.evaluate("location.hash='#pdv'"); pg.wait_for_timeout(600)
+        fr.evaluate("()=>{const g=document.getElementById('dlg'); if(g.open) g.close(); const p=products[1]; addCart(p.id,p.apres[0].id); escolhePag('Crédito');}")
+        fr.check('#enOn'); fr.fill('#enNum','9'); fr.fill('#enTaxa','4'); fr.evaluate("finishSale(); document.getElementById('dlg').close()"); pg.wait_for_timeout(800)
+        s=fr.evaluate("sales[sales.length-1]"); d=fe.evaluate("state.current.find(x=>x.seq===9)")
+        chk(d.get('pay')=='cartao' and d.get('due')==round(s['total']*100), nome+f": entrega com pagamento já escolhido recebe o valor ({d.get('due')})")
         chk(not errs, nome+f': sem erros na página {errs}')
         ctx.close()
     b.close()
