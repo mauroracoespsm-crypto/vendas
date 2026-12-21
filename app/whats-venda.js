@@ -1,7 +1,7 @@
 /* Notinha da venda pelo WhatsApp (21/12/2026). Injetado pelo index.html na aba PDV; o pdv.html continua intocado.
    Na tela "Venda finalizada!" e nos detalhes da venda aparece o botão "Mandar no WhatsApp", ao lado de "Imprimir cupom".
-   Mostra a notinha pronta (itens, total e pagamento) com o botão "Copiar mensagem", e também abre o WhatsApp do cliente.
-   Nada é enviado sozinho: quem está no caixa confere e aperta enviar no WhatsApp. */
+   Mostra a notinha pronta (itens, total e pagamento) com o botão "Copiar mensagem"; quem está no caixa cola na conversa do cliente.
+   Nada é enviado sozinho. (21/12: o dono pediu para tirar o "Abrir WhatsApp"; fica só o copiar.) */
 (() => {
   if (window.__mauroWhatsVenda) return; window.__mauroWhatsVenda = true;
   const W = window, D = document, byId = id => D.getElementById(id);
@@ -41,9 +41,6 @@ button.wvcopy.ok{background:#e3f6e9!important;color:#17663a!important;border-col
     /* eslint-enable no-undef */
     return L.join('\n');
   }
-  const numero = raw => { let d = String(raw || '').replace(/\D/g, ''); if (d.length === 10 || d.length === 11) d = '55' + d; return d.length >= 12 && d.length <= 13 ? d : ''; };
-  const fmtFone = v => { const d = v.replace(/\D/g, '').slice(0, 11); return d.length > 6 ? '(' + d.slice(0, 2) + ') ' + d.slice(2, d.length - 4) + '-' + d.slice(-4) : d.length > 2 ? '(' + d.slice(0, 2) + ') ' + d.slice(2) : d; };
-
   /* põe o botão logo depois do "Imprimir cupom" do diálogo aberto */
   function addBotao(printId, s) {
     const pr = byId(printId); if (!pr || !s || s.cancelada || byId('wvBtn')) return;
@@ -52,11 +49,9 @@ button.wvcopy.ok{background:#e3f6e9!important;color:#17663a!important;border-col
     const box = D.createElement('div'); box.className = 'wvbox'; box.hidden = true;
     box.innerHTML = '<label class="wvfull">Mensagem<textarea id="wvMsg" rows="12" readonly></textarea></label>' +
       '<button type="button" class="mini wvcopy" id="wvCopy">' + COPY + 'Copiar mensagem</button>' +
-      '<label>Celular do cliente<input id="wvFone" inputmode="tel" maxlength="16" placeholder="(83) 99999-9999" autocomplete="off"></label>' +
-      '<button type="button" class="mini wvgo" id="wvGo">' + ICON + 'Abrir WhatsApp</button>' +
-      '<p class="hint">Copie e cole na conversa do cliente, ou digite o celular e toque em Abrir WhatsApp. Sem número, o WhatsApp abre para você escolher o contato.</p>';
+      '<p class="hint">Toque em Copiar mensagem e cole na conversa do cliente no WhatsApp.</p>';
     pr.after(b); (pr.parentElement.classList.contains('vdacts') ? pr.parentElement : b).after(box);
-    const fone = box.querySelector('#wvFone'), msg = box.querySelector('#wvMsg'), cp = box.querySelector('#wvCopy');
+    const msg = box.querySelector('#wvMsg'), cp = box.querySelector('#wvCopy');
     msg.value = texto(s);
     cp.addEventListener('click', async () => {
       let foi = false;
@@ -65,15 +60,7 @@ button.wvcopy.ok{background:#e3f6e9!important;color:#17663a!important;border-col
       cp.innerHTML = foi ? COPY + 'Copiada! Cole no WhatsApp' : COPY + 'Selecione o texto e copie';
       if (foi) { cp.classList.add('ok'); setTimeout(() => { cp.innerHTML = COPY + 'Copiar mensagem'; cp.classList.remove('ok'); }, 2500); }
     });
-    fone.addEventListener('input', () => { fone.value = fmtFone(fone.value); });
-    const abrir = () => {
-      const n = numero(fone.value);
-      if (fone.value.trim() && !n) { fone.focus(); if (typeof feedback === 'function') feedback('Celular incompleto. Use DDD + número.', true); return; } // eslint-disable-line no-undef
-      W.open('https://wa.me/' + n + '?text=' + encodeURIComponent(texto(s)), '_blank', 'noopener');
-    };
-    b.addEventListener('click', () => { box.hidden = !box.hidden; if (!box.hidden) fone.focus(); });
-    box.querySelector('#wvGo').addEventListener('click', abrir);
-    fone.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); abrir(); } });
+    b.addEventListener('click', () => { box.hidden = !box.hidden; if (!box.hidden) cp.focus(); });
   }
 
   const wrap = (name, fn) => { const o = W[name]; if (typeof o !== 'function') return; W[name] = function () { return fn.call(this, o, arguments); }; };

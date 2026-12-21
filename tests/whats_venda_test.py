@@ -1,5 +1,5 @@
 # Requer: pip install playwright. Uso: python3 tests/whats_venda_test.py [pasta_dos_prints]
-# Notinha da venda do PDV pelo WhatsApp (app/whats-venda.js): botão na "Venda finalizada!" e nos detalhes da venda.
+# Notinha da venda do PDV pelo WhatsApp (app/whats-venda.js): botão na "Venda finalizada!" e nos detalhes da venda; mostra o texto e copia.
 import sys, os, mimetypes
 from urllib.parse import urlparse, unquote
 from playwright.sync_api import sync_playwright
@@ -25,24 +25,20 @@ with sync_playwright() as p:
         fr.evaluate("()=>{loadDemo(); abrirCaixa(45); showTab('pdv'); for(const i of [1,4,4]){const p=products[i]; addCart(p.id,p.apres[0].id);} escolhePag('Dinheiro'); const t=calc().total; document.getElementById('sRec').value=String(Math.ceil(t/50)*50).replace('.',','); totals(); finishSale(); const f=document.getElementById('feedback'); if(f){f.textContent='';f.className=''}}")
         pg.wait_for_timeout(800)
         fr.click('#wvBtn'); pg.wait_for_timeout(300)
-        fr.fill('#wvFone','83998765432'); pg.wait_for_timeout(200)
-        print(nome,'fone formatado:',fr.input_value('#wvFone'))
         fr.click('#wvCopy'); pg.wait_for_timeout(300)
         cl=pg.evaluate("()=>navigator.clipboard.readText()"); print(nome,'copiou:',fr.inner_text('#wvCopy'),'| linhas:',cl.count('\n'))
         ok&= 'Copiada' in fr.inner_text('#wvCopy') and cl==fr.input_value('#wvMsg') and cl.count('\n')>8
         fr.locator("#wvMsg").scroll_into_view_if_needed(); pg.wait_for_timeout(300)
         pg.screenshot(path=f'{OUT}/1-venda-finalizada-{nome}.png')
-        fr.click('#wvGo'); pg.wait_for_timeout(300)
-        u=pg.evaluate("()=>window.__abriu||[]")
-        ok&= len(u)==1 and u[0].startswith('https://wa.me/5583998765432?text=')
-        txt=unquote(u[0].split('text=')[1]); print(txt)
+        ok&= fr.locator('#wvGo, #wvFone').count()==0
+        txt=cl; print(txt)
         ok&= 'ITENS' in txt and 'TOTAL:' in txt and 'Pagamento:' in txt and 'Troco:' in txt
         if nome=='computador': open(f'{OUT}/mensagem.txt','w').write(txt)
         # detalhes da venda (tela Vendas)
         fr.evaluate("()=>{document.getElementById('dlg').close(); openVenda(sales[sales.length-1].id)}"); pg.wait_for_timeout(500)
         ok&= fr.locator('#wvBtn').count()==1
-        fr.click('#wvBtn'); fr.click('#wvGo'); pg.wait_for_timeout(200)
-        u=pg.evaluate("()=>window.__abriu"); ok&= len(u)==2 and u[1].startswith('https://wa.me/?text=')
+        fr.click('#wvBtn'); fr.click('#wvCopy'); pg.wait_for_timeout(200)
+        ok&= pg.evaluate("()=>navigator.clipboard.readText()")==fr.input_value('#wvMsg')
         if nome=='computador': fr.locator('#wvBtn').scroll_into_view_if_needed(); pg.screenshot(path=f'{OUT}/2-detalhes-da-venda-{nome}.png')
         print(nome,'erros:',errs); ok&= not errs
         ctx.close()

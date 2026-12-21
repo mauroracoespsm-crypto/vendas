@@ -235,7 +235,7 @@ main iframe.on { visibility:visible; }
     try { const d = f.contentDocument; if (d && !f.contentWindow.__mauroContagem) { const sc = d.createElement('script'); sc.src = 'contagem.js?v=1'; sc.async = false; d.body.appendChild(sc); } } catch (e) { console.warn(e); }
     try { const d = f.contentDocument; if (d && !f.contentWindow.__mauroPix) { for (const src of ['qrcode.js?v=1', 'itau-cert.js?v=1', 'pix.js?v=4']) { const sc = d.createElement('script'); sc.src = src; sc.async = false; d.body.appendChild(sc); } } } catch (e) { console.warn(e); }
     try { const d = f.contentDocument; if (d && !f.contentWindow.__mauroImpressao) { const sc = d.createElement('script'); sc.src = 'impressao.js?v=1'; sc.async = false; d.body.appendChild(sc); } } catch (e) { console.warn(e); }
-    try { const d = f.contentDocument; if (d && !f.contentWindow.__mauroWhatsVenda) { const sc = d.createElement('script'); sc.src = 'whats-venda.js?v=2'; sc.async = false; d.body.appendChild(sc); } } catch (e) { console.warn(e); }
+    try { const d = f.contentDocument; if (d && !f.contentWindow.__mauroWhatsVenda) { const sc = d.createElement('script'); sc.src = 'whats-venda.js?v=3'; sc.async = false; d.body.appendChild(sc); } } catch (e) { console.warn(e); }
     try { const d = f.contentDocument; if (!d || f.contentWindow.__mauroNuvem) return pr; const sc = d.createElement('script'); sc.src = 'pdv-nuvem.js?v=4'; sc.async = false; d.body.appendChild(sc); } catch (e) { console.warn(e); }
     return pr;
   }
