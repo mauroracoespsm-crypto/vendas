@@ -72,7 +72,8 @@ Sempre edite `src.html` e/ou `build.py`, nunca o `index.html` direto. Publicar =
   admin_prog, client_prog, client_received, set_ors_key, ors_configured, import_backup, reserved_all, claim_device.
 - Pagamento é separado do status do pedido (paySt: aguardando/pago/cancelado/estornado). Confirmação manual pelo admin.
 - Admin: realtime em orders/products/programs. Cliente: atualiza a cada 20 s.
-- Fotos de produto: bucket público `produtos` (escrita só admin).
+- Fotos de produto: bucket público `produtos` (escrita só admin). No cadastro do produto dá para enviar arquivo ou colar um link (`fotoPorLink`):
+  baixa direto do site → pelo wsrv.nl → em último caso usa o link cru. Teste: tests/foto_link_test.py.
 
 ## Contas de cliente (último trabalho)
 - Google + e-mail/senha, supabase-js com flowType 'pkce'. Comprar sem conta continua funcionando.
