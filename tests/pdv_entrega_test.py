@@ -133,6 +133,20 @@ with sync_playwright() as p:
         pg.screenshot(path=f'{OUT}/8-lucro-das-entregas-{nome}.png')
         fe.evaluate("()=>{save(x=>{x.current.find(y=>y.seq===9).meters=9000}); page='manage'; render()}"); pg.wait_for_timeout(300)
         t2=fe.inner_text('#lucroCard').replace('\xa0',' '); chk('Entregas que deram prejuízo' in t2 and 'Pedro Brasil' in t2 and '− R$ 9,50' in t2, nome+': entrega longa aparece como prejuízo (taxa 4,00 − frete 13,50)')
+        # notinha automática das agendadas: só no computador da impressora, no horário marcado, uma vez só
+        fe.evaluate("""()=>{window.__imp=[]; window.print=()=>window.__imp.push(document.getElementById('receipt').innerText);
+          const hm=m=>{const t=new Date(Date.now()+m*60000); return [t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0'), String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')]};
+          const [d1,t1]=hm(-1), [d2,t2]=hm(20);
+          save(x=>{x.scheduled.push({id:crypto.randomUUID(),address:'Rua Hora Chegou, 5',meters:1000,rate:x.rate||150,date:d1,time:t1,cancelled:false});
+                   x.scheduled.push({id:crypto.randomUUID(),address:'Rua Ainda Cedo, 6',meters:1000,rate:x.rate||150,date:d2,time:t2,cancelled:false});});}""")
+        pg.wait_for_timeout(300)
+        localStorage_set="localStorage.setItem('mauro.impressao', JSON.stringify({modo:'%s'}))"
+        fe.evaluate(localStorage_set % 'aqui'); chk(fe.evaluate("mauroAgendaImprime()")==False and fe.evaluate("__imp.length")==0, nome+': aparelho que não é o da impressora não imprime')
+        fe.evaluate(localStorage_set % 'estacao'); fe.evaluate("mauroAgendaImprime()"); fe.evaluate("mauroAgendaImprime()"); pg.wait_for_timeout(200)
+        imp=fe.evaluate("__imp"); chk(len(imp)==1 and 'Hora Chegou' in imp[0] and 'AGENDADA #A' in imp[0], nome+f': no horário a notinha sai uma vez só ({len(imp)})')
+        chk(fe.evaluate("state.scheduled.find(x=>/Hora Chegou/.test(x.address)).impAuto>0"), nome+': entrega fica marcada como impressa (vai pela nuvem)')
+        chk(fe.evaluate("!state.scheduled.find(x=>/Ainda Cedo/.test(x.address)).impAuto"), nome+': agendada que ainda não chegou a hora não imprime')
+        fe.evaluate(localStorage_set % 'aqui')
         chk(not errs, nome+f': sem erros na página {errs}')
         ctx.close()
     b.close()
