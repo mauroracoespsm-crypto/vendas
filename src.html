@@ -272,7 +272,9 @@ input.bad,textarea.bad{border-color:var(--red);box-shadow:0 0 0 2px #a4263522}
 .vrow{padding-bottom:.6rem;border-bottom:1px dashed var(--line)}
 @media(max-width:640px){.vrow{grid-template-columns:1fr 1fr}.vrow .vean{grid-column:1/-1}.vrow button{grid-column:1/-1;justify-self:end}}
 .photo{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}
-.photo .thumb{width:96px;height:96px}
+.photo .thumb{width:96px;height:96px}.photo .thumb img{object-fit:contain;background:white}
+.urlrow{display:flex;gap:.4rem;margin-top:.7rem;align-items:end}.urlrow label{flex:1;min-width:0;margin:0}.urlrow button{flex:none}
+#pUrlMsg.bad{color:var(--red);font-weight:650}#pUrlMsg.good{color:var(--green);font-weight:650}
 details.folder{background:white;border:1px solid var(--line);border-radius:.85rem;margin-top:.7rem;overflow:hidden}
 details.folder>summary{display:flex;align-items:center;gap:.9rem;padding:.8rem 1rem;list-style:none}
 details.folder>summary::-webkit-details-marker{display:none}
@@ -1106,6 +1108,10 @@ main{padding-bottom:1.5rem}
 .nph .mono{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:1.25rem;letter-spacing:-.03em;color:white;background:var(--mc,var(--blue));box-shadow:0 6px 14px rgba(23,33,135,.16)}
 .prod.mini .nph:has(.mono) b{font-size:.78rem;color:var(--muted)}
 .prod.mini .parc{font-size:.72rem;color:var(--muted);margin-top:-.2rem}
+/* foto do produto: fica dentro da moldura (antes a imagem esticava o cartão no celular) */
+.pimg:has(>img){overflow:hidden}.pimg>img{position:absolute;inset:0}
+.prod.mini .pimg:has(>img){height:190px}
+@media(max-width:640px){.prod.mini .pimg:has(>img){height:150px}}
 @media(max-width:640px){.nph .mono{width:46px;height:46px;font-size:1.05rem}.prod.mini .pimg:has(.mono){height:110px}.pimg:has(.alsog,.granelTag,.bftag) .nph:has(.mono){margin-top:-1.3rem}}
 .vars.vlist{display:grid;grid-template-columns:1fr;gap:.45rem}
 .vars.vlist button{display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding:.75rem 1rem;font-size:1rem;text-align:left;border-radius:.8rem;border-style:solid;white-space:normal}
@@ -1601,7 +1607,9 @@ main{padding-bottom:1.5rem}
             <div style="display:grid;gap:.4rem"><button type="button" id="pFotoBtn" data-ic="image">Escolher foto</button><button type="button" id="pFotoDel" class="ghost mini" hidden>Remover foto</button></div>
             <input id="pFoto" type="file" accept="image/*" hidden>
           </div>
-          <p class="hint">Sem foto, aparece o ícone da categoria.</p>
+          <div class="urlrow"><label>Ou cole o link da foto<input id="pUrl" inputmode="url" autocomplete="off" placeholder="https://..."></label><button type="button" id="pUrlBtn" data-ic="link">Usar link</button></div>
+          <p class="hint" id="pUrlMsg" role="status" hidden></p>
+          <p class="hint">Como pegar o link: no celular, segure o dedo na foto, toque em “Abrir imagem em nova guia” e copie o endereço lá de cima. No computador, botão direito na foto e “Copiar endereço da imagem”.</p>
         </fieldset>
       </div>
       <fieldset class="part" style="margin-top:1rem" id="varsPart">
@@ -1697,6 +1705,7 @@ const ICONS = {
   down:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', up:'<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>',
   eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeoff:'<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3 3.9M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/>',
+  link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
   repeat:'<path d="M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4"/>',
   chat:'<path d="M4.5 19.5l1.2-3.6A8 8 0 1 1 8.4 18.6z"/><path d="M9.3 8.6c-.4 2.6 2.8 6 5.6 5.7l.7-1.4-1.6-.9-.8.7c-1-.4-2-1.4-2.4-2.4l.7-.8-.9-1.6z"/>',
@@ -4104,7 +4113,7 @@ $('prodTable').addEventListener('click', e => {
   store.set('products', products); cleanCart(); store.set('cart', cart); renderProdTable();
 });
 
-let editing = null, editImg = '';
+let editing = null, editImg = '', urlJob = 0;
 $('pCat').innerHTML = CATS.map(c => '<option value="' + c.id + '">' + c.nome + '</option>').join('');
 function vrowHTML(x = {label:'', price:'', stock:null, bf:null}) {
   return '<div class="vrow"><label>Tamanho / variação<input data-f="label" maxlength="30" value="' + esc(x.label) + '" placeholder="Ex. 3 kg"></label>' +
@@ -4118,7 +4127,7 @@ function openProd(p) {
   editing = p || null;
   $('prodTitle').textContent = p ? 'Editar produto' : 'Novo produto';
   $('pNome').value = p?.name || ''; $('pDesc').value = p?.desc || ''; $('pCat').value = p?.cat || 'racoes'; $('pPet').value = p?.pet || 'cao'; $('pFrete').value = p?.frete || 'auto'; $('pDose').value = p?.dose || ''; $('pAtivo').checked = p ? p.active : true;
-  editImg = p?.img || ''; showThumb();
+  editImg = p?.img || ''; showThumb(); resetUrl();
   const sizes = (p?.vars || []).filter(x => !x.granel), g = p?.vars?.find(x => x.granel) || null;
   $('vrows').innerHTML = (sizes.length ? sizes : [{label:'', price:'', stock:null, bf:null}]).map(vrowHTML).join('');
   $('pGranel').checked = !!g;
@@ -4141,7 +4150,7 @@ $('addVar').addEventListener('click', () => { $('vrows').insertAdjacentHTML('bef
 $('vrows').addEventListener('click', e => { const b = e.target.closest('[data-delv]'); if (!b) return; if ($('vrows').children.length === 1) return feedback('O produto precisa de pelo menos um tamanho.', true); b.closest('.vrow').remove(); });
 $('vrows').addEventListener('focusout', e => { if (e.target.dataset.f === 'price' || e.target.dataset.f === 'bf') { const n = money(e.target.value); if (!isNaN(n)) e.target.value = moneyTxt(n); } });
 $('pFotoBtn').addEventListener('click', () => $('pFoto').click());
-$('pFotoDel').addEventListener('click', () => { editImg = ''; showThumb(); });
+$('pFotoDel').addEventListener('click', () => { editImg = ''; showThumb(); resetUrl(); });
 function trimBox(img) {
   const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height, k = Math.min(1, 400 / Math.max(W, H));
   const w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k)), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
@@ -4153,26 +4162,68 @@ function trimBox(img) {
   if (x1 < 0 || (x1 - x0) * (y1 - y0) < w * h * .02) return {x:0, y:0, w:W, h:H};
   return {x:Math.max(0, Math.floor(x0 / k)), y:Math.max(0, Math.floor(y0 / k)), w:Math.min(W, Math.ceil((x1 - x0 + 1) / k)), h:Math.min(H, Math.ceil((y1 - y0 + 1) / k))};
 }
+/* corta a margem branca/transparente em volta da embalagem e deixa a foto quadrada, para o produto aparecer grande no cartão */
+function fotoPronta(img) {
+  const t = trimBox(img), side = Math.round(Math.max(t.w, t.h) * 1.1);
+  const max = 500, s = Math.min(1, max / side);
+  const cv = document.createElement('canvas'); cv.width = cv.height = Math.round(side * s);
+  const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+  cx.drawImage(img, t.x, t.y, t.w, t.h, Math.round((side - t.w) / 2 * s), Math.round((side - t.h) / 2 * s), Math.round(t.w * s), Math.round(t.h * s));
+  let out = cv.toDataURL('image/webp', .8); if (!out.startsWith('data:image/webp')) out = cv.toDataURL('image/jpeg', .82); /* WebP é bem menor; navegador antigo cai no JPEG */
+  return out;
+}
 $('pFoto').addEventListener('change', e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   const img = new Image(), url = URL.createObjectURL(f);
-  img.onload = () => {
-    /* corta a margem branca/transparente em volta da embalagem e deixa a foto quadrada, para o produto aparecer grande no cartão */
-    const t = trimBox(img), side = Math.round(Math.max(t.w, t.h) * 1.1);
-    const max = 500, s = Math.min(1, max / side);
-    const cv = document.createElement('canvas'); cv.width = cv.height = Math.round(side * s);
-    const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
-    cx.drawImage(img, t.x, t.y, t.w, t.h, Math.round((side - t.w) / 2 * s), Math.round((side - t.h) / 2 * s), Math.round(t.w * s), Math.round(t.h * s));
-    editImg = cv.toDataURL('image/webp', .8); if (!editImg.startsWith('data:image/webp')) editImg = cv.toDataURL('image/jpeg', .82); /* WebP é bem menor; navegador antigo cai no JPEG */
-    URL.revokeObjectURL(url); showThumb();
-  };
+  img.onload = () => { editImg = fotoPronta(img); URL.revokeObjectURL(url); resetUrl(); showThumb(); };
   img.onerror = () => feedback('Não consegui abrir essa imagem.', true);
   img.src = url;
 });
+/* foto por link: baixa a imagem (direto do site ou pelo wsrv.nl, que libera imagens de sites que bloqueiam) para guardar uma cópia na loja; se não der, usa o link como está */
+function resetUrl() { urlJob++; $('pUrl').value = ''; $('pUrlMsg').hidden = true; $('pUrlBtn').disabled = false; }
+function urlMsg(t, kind = '') { const m = $('pUrlMsg'); m.textContent = t; m.className = 'hint ' + kind; m.hidden = false; }
+const loadImg = (src, cors) => new Promise((ok, no) => {
+  const i = new Image(), tm = setTimeout(() => { i.onload = i.onerror = null; i.src = ''; no(new Error('tempo')); }, 15000);
+  if (cors) i.crossOrigin = 'anonymous'; i.referrerPolicy = 'no-referrer';
+  i.onload = () => { clearTimeout(tm); ok(i); }; i.onerror = () => { clearTimeout(tm); no(new Error('imagem')); }; i.src = src;
+});
+function linkDaFoto(raw) {
+  if (/^data:image\/(png|jpe?g|webp|gif);base64,[a-z0-9+/=\s]+$/i.test(raw)) return raw;
+  try {
+    let u = new URL(raw); if (!/^https?:$/.test(u.protocol)) return '';
+    if (/(^|\.)google\.[a-z.]+$/.test(u.hostname) && u.searchParams.get('imgurl')) { u = new URL(u.searchParams.get('imgurl')); if (!/^https?:$/.test(u.protocol)) return ''; }
+    u.protocol = 'https:'; return u.href;
+  } catch { return ''; }
+}
+async function fotoPorLink() {
+  const link = linkDaFoto($('pUrl').value.trim());
+  if (!link) return urlMsg('Cole um link que comece com https://', 'bad');
+  const job = ++urlJob, mine = () => job === urlJob;
+  $('pUrlBtn').disabled = true; urlMsg('Buscando a foto...');
+  const tries = link.startsWith('data:') ? [link] : [link, 'https://wsrv.nl/?w=1200&we&url=' + encodeURIComponent(link)];
+  for (const src of tries) {
+    try {
+      const img = await loadImg(src, true); if (!mine()) return;
+      const small = Math.max(img.naturalWidth, img.naturalHeight) < 250;
+      editImg = fotoPronta(img); resetUrl(); showThumb();
+      return urlMsg(small ? 'Foto colocada, mas ela é pequena e pode ficar embaçada. Se puder, abra a foto maior e copie o link de novo.' : 'Foto colocada! Agora é só salvar o produto.', small ? '' : 'good');
+    } catch { if (!mine()) return; }
+  }
+  try {
+    if (link.startsWith('data:')) throw new Error('imagem');
+    await loadImg(link, false); if (!mine()) return;
+    editImg = link; resetUrl(); showThumb();
+    urlMsg('Foto colocada, mas esse site não deixa guardar uma cópia. Se ele apagar a foto, ela some da loja também.');
+  } catch { if (!mine()) return; $('pUrlBtn').disabled = false; urlMsg('Esse link não abriu uma foto. Ele pode ser da página e não da foto: abra só a imagem em uma nova guia e copie o endereço de lá.', 'bad'); }
+}
+$('pUrlBtn').addEventListener('click', fotoPorLink);
+$('pUrl').addEventListener('paste', () => setTimeout(fotoPorLink));
+$('pUrl').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fotoPorLink(); } });
 $('prodForm').addEventListener('submit', e => {
   e.preventDefault();
   const errs = [];
   for (const el of $('prodForm').querySelectorAll('.bad')) el.classList.remove('bad');
+  if ($('pUrl').value.trim()) { $('pUrl').classList.add('bad'); errs.push($('pUrlBtn').disabled ? 'a foto (ainda está carregando, espere um instante)' : 'o link da foto (toque em “Usar link” ou apague)'); }
   const name = $('pNome').value.trim(); if (!name) { $('pNome').classList.add('bad'); errs.push('o nome'); }
   const vars = [], granel = $('pGranel').checked;
   let gvar = null;
