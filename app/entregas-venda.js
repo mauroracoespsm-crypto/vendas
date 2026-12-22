@@ -129,6 +129,69 @@
     };
     try { return o.apply(this, arguments); } finally { if (W.print !== antes) W.print = antes; }
   })(W.printNote);
+  /* Gestão → "Lucro das entregas": taxa recebida nas vendas do PDV x frete pago ao motoboy, no período escolhido (Hoje/Semana/Mês).
+     iFood à parte (a taxa fica com a plataforma). Entregas sem distância ainda não entram (o frete delas não existe). */
+  const cssR = D.createElement('style');
+  cssR.textContent = `.lr .mx{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.7rem;margin:.6rem 0 1rem}
+.lr .mx div{border:1px solid #e3e6f3;border-radius:12px;padding:.6rem .8rem;background:#fff}.lr .mx small{display:block;color:#666;font-size:.8rem}.lr .mx b{font-size:1.35rem}
+.lr .mx .ok{background:#e7f6ec;border-color:#9fd8b3}.lr .mx .ok b{color:#17663a}.lr .mx .bad{background:#fdecee;border-color:#f2b8c0}.lr .mx .bad b{color:#a1222f}
+.lr .tw{overflow-x:auto}.lr table{width:100%;border-collapse:collapse;font-size:.9rem;margin-top:.3rem}
+.lr th,.lr td{padding:.45rem .4rem;border-bottom:1px solid #eee;text-align:right;white-space:nowrap}.lr th:first-child,.lr td:first-child{text-align:left;white-space:normal}
+.lr th{font-size:.78rem;color:#666;font-weight:600}.lr .g{color:#17663a;font-weight:700}.lr .r{color:#a1222f;font-weight:700}.lr small.m{color:#666}
+.lr h3{margin:1.1rem 0 .2rem;font-size:1rem}.lr .evnum{font-size:.8em}
+.lr .tip{background:#fff8ec;border:1px solid #f0c060;border-radius:10px;padding:.55rem .75rem;margin-top:.9rem;font-size:.9rem}`;
+  D.head.appendChild(cssR);
+  const sinal = c => (c > 0 ? '+ ' : c < 0 ? '− ' : '') + money(Math.abs(c));
+  const cor = c => c > 0 ? 'g' : c < 0 ? 'r' : '';
+  function lucroHTML() {
+    const period = $('managePeriod').value, hoje = today(), ini = periodStart(hoje, period);
+    const nomeP = {today:'hoje', week:'esta semana', month:'este mês'}[period] || '';
+    const todas = [...state.current, ...state.closings.flatMap(g => g.deliveries)].filter(d => !d.cancelled && d.date >= ini && d.date <= hoje);
+    const feitas = todas.filter(d => d.meters !== null), pend = todas.length - feitas.length;
+    const g = {pdv:{n:0, tx:0, fr:0}, ifood:{n:0, fr:0}, sem:{n:0, fr:0}}, perdas = [], taxas = new Map();
+    for (const d of feitas) {
+      const fr = freight(d), s = vendaDe(d), v = s && !s.cancelada ? s : null;
+      if (d.ifood || (v && v.pag === 'iFood')) { g.ifood.n++; g.ifood.fr += fr; continue; }
+      if (!v) { g.sem.n++; g.sem.fr += fr; continue; }
+      const tx = Math.round((Number(v.taxaEnt) || 0) * 100);
+      g.pdv.n++; g.pdv.tx += tx; g.pdv.fr += fr;
+      if (tx) taxas.set(tx, (taxas.get(tx) || 0) + 1);
+      if (tx < fr) perdas.push({d, tx, fr});
+    }
+    const frT = g.pdv.fr + g.ifood.fr + g.sem.fr, res = g.pdv.tx - frT;
+    if (!todas.length) return '<h2>Lucro das entregas · ' + nomeP + '</h2>' + empty('Nenhuma entrega no período.');
+    const linha = (nome, x, tx) => '<tr><td>' + nome + '</td><td>' + x.n + '</td><td>' + (tx === null ? '—' : money(tx)) + '</td><td>' + money(x.fr) + '</td><td class="' + cor((tx || 0) - x.fr) + '">' + sinal((tx || 0) - x.fr) + '</td></tr>';
+    perdas.sort((a, b) => (a.tx - a.fr) - (b.tx - b.fr));
+    const dia = d => { const w = new Date(d.date + 'T12:00:00').toLocaleDateString('pt-BR', {weekday:'short'}).replace('.', ''); return w + ' ' + dateText(d.date).slice(0, 5); };
+    const numero = d => (d.seq ? '<b class="evnum">' + n3(d.seq) + '</b>' : '') + (d.agdN ? '<b class="evnum evagd">' + nA(d.agdN) + '</b>' : '');
+    /* dica: a taxa mais usada cobre até quantos km com a tarifa do motoboy ativo */
+    const mt = typeof activeMotoOf === 'function' ? activeMotoOf(state) : null, rate = (mt && mt.rate) || state.rate;
+    const comum = [...taxas].sort((a, b) => b[1] - a[1])[0];
+    const dica = comum && rate ? '<div class="tip">💡 Com a tarifa do motoboy de ' + money(rate) + '/km, uma taxa de <b>' + money(comum[0]) + '</b> cobre entregas até <b>' +
+      (comum[0] / rate).toLocaleString('pt-BR', {maximumFractionDigits:1}) + ' km</b>. Acima disso a loja paga a diferença.</div>' : '';
+    return '<h2>Lucro das entregas · ' + nomeP + '</h2>' +
+      '<div class="mx"><div><small>Taxa recebida (vendas do PDV)</small><b>' + money(g.pdv.tx) + '</b></div><div><small>Pago ao motoboy (frete)</small><b>' + money(frT) + '</b></div>' +
+      '<div class="' + (res >= 0 ? 'ok' : 'bad') + '"><small>Resultado das entregas</small><b>' + sinal(res) + '</b></div><div><small>Entregas</small><b>' + feitas.length + '</b></div></div>' +
+      '<div class="tw"><table><thead><tr><th>Tipo de entrega</th><th>Qtde</th><th>Taxa recebida</th><th>Pago ao motoboy</th><th>Resultado</th></tr></thead><tbody>' +
+      linha('Com venda no PDV', g.pdv, g.pdv.tx) + linha('iFood <small class="m">(taxa fica com a plataforma)</small>', g.ifood, null) +
+      linha('Sem venda ligada <small class="m">(não marcou "É entrega" no PDV)</small>', g.sem, null) + '</tbody></table></div>' +
+      (perdas.length ? '<h3>Entregas que deram prejuízo</h3><div class="tw"><table><thead><tr><th>Entrega</th><th>Km</th><th>Taxa</th><th>Frete</th><th>Resultado</th></tr></thead><tbody>' +
+        perdas.slice(0, 15).map(x => '<tr><td>' + numero(x.d) + esc(x.d.address) + ' <small class="m">· ' + dia(x.d) + '</small></td><td>' + km(x.d.meters) + '</td><td>' + money(x.tx) + '</td><td>' + money(x.fr) +
+          '</td><td class="r">' + sinal(x.tx - x.fr) + '</td></tr>').join('') + '</tbody></table></div>' + (perdas.length > 15 ? '<p class="hint">E mais ' + (perdas.length - 15) + '.</p>' : '') : '') +
+      dica + (pend ? '<p class="hint">' + pend + (pend === 1 ? ' entrega sem distância ainda não entra' : ' entregas sem distância ainda não entram') + ' na conta.</p>' : '');
+  }
+  if (typeof W.renderManage === 'function') {
+    W.renderManage = (o => function () {
+      const r = o.apply(this, arguments);
+      try {
+        let c = $('lucroCard');
+        if (!c) { c = D.createElement('section'); c.className = 'card lr'; c.id = 'lucroCard'; $('manageMetrics').after(c); }
+        c.innerHTML = lucroHTML();
+      } catch (e) { console.warn(e); }
+      return r;
+    })(W.renderManage);
+    $('managePeriod').onchange = W.renderManage;
+  }
   /* eslint-enable no-undef */
 
   const atualiza = () => { const mudou = lerVendas(); numerarAgendadas(); preencher(); if (mudou) W.render(); };

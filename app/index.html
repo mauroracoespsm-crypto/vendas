@@ -243,7 +243,7 @@ main iframe.on { visibility:visible; }
   }
   /* aba Entregas: número da entrega em destaque e a venda do PDV ligada a ela */
   function injectEntregas(f) {
-    try { const d = f.contentDocument; if (d && !f.contentWindow.__mauroEntregasVenda) { const sc = d.createElement('script'); sc.src = 'entregas-venda.js?v=4'; sc.async = false; d.body.appendChild(sc); } } catch (e) { console.warn(e); }
+    try { const d = f.contentDocument; if (d && !f.contentWindow.__mauroEntregasVenda) { const sc = d.createElement('script'); sc.src = 'entregas-venda.js?v=5'; sc.async = false; d.body.appendChild(sc); } } catch (e) { console.warn(e); }
   }
   function hookKeys(f) { try { f.contentWindow.addEventListener('keydown', onKey, true); } catch {} }
 
