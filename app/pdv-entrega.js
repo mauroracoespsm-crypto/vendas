@@ -7,7 +7,8 @@
   const W = window, D = document, byId = id => D.getElementById(id);
   /* eslint-disable no-undef */
   if (typeof W.calc !== 'function' || typeof W.renderPdv !== 'function' || typeof W.finishSale !== 'function' || typeof m0 !== 'function') return;
-  const n3 = n => '#' + String(n).padStart(3, '0');
+  /* entrega do dia: 7 → #007 · entrega agendada: "A3" → #A03 */
+  const n3 = n => typeof n === 'string' && /^A\d+$/.test(n) ? '#A' + n.slice(1).padStart(2, '0') : '#' + String(n).padStart(3, '0');
   W.mauroEntregaNum = n3;
 
   const css = D.createElement('style'); css.id = 'mauroEntregaCss';
@@ -26,7 +27,12 @@
   /* estado da venda que está sendo montada; sobrevive a redesenhos da tela */
   let ent = {on:false, n:'', taxa:''}, carregadaDe = null, gravando = false;
   const limpa = () => { ent = {on:false, n:'', taxa:''}; };
-  const numero = () => { const v = parseInt(String(ent.n).replace(/\D/g, ''), 10); return ent.on && v > 0 && v < 1000000 ? v : 0; };
+  const numero = () => {
+    if (!ent.on) return 0;
+    const t = String(ent.n).trim(), ag = /^#?\s*a\s*0*(\d{1,6})$/i.exec(t);
+    if (ag) return +ag[1] > 0 ? 'A' + +ag[1] : 0;
+    const v = parseInt(t.replace(/\D/g, ''), 10); return v > 0 && v < 1000000 ? v : 0;
+  };
   /* no iFood quem cobra a taxa de entrega é a plataforma: pagamento iFood no PDV ou entrega marcada "Pedido do iFood" */
   const ehIfood = () => { const p = D.querySelector('input[name=pay]:checked'); if (p && p.value === 'iFood') return true; const e = numero() && achaEntrega(numero()); return !!(e && e.ifood); };
   const taxa = () => ent.on && !ehIfood() ? Math.max(0, r2(m0(ent.taxa) || 0)) : 0;
@@ -37,16 +43,17 @@
       const d = JSON.parse(localStorage.getItem('mauro-entregas-1.0') || 'null'); if (!d) return null;
       const t = new Date(), hoje = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
       const todas = [...(d.current || []), ...(d.closings || []).flatMap(g => g.deliveries || [])];
+      if (typeof num === 'string') { const k = +num.slice(1); return [...(d.scheduled || []), ...todas].find(x => x.agdN === k && !x.cancelled) || null; }
       return todas.find(x => x.date === hoje && x.seq === num && !x.cancelled) || null;
     } catch (e) { return null; }
   }
   function info() {
     const el = byId('enInfo'); if (!el) return;
     const num = numero();
-    if (!num) { el.className = 'eninfo'; el.textContent = 'O número fica na lista da aba Entregas (ex.: #007 = 7).'; return; }
+    if (!num) { el.className = 'eninfo'; el.textContent = 'O número fica na lista da aba Entregas (ex.: #007 = 7; agendada #A03 = A3).'; return; }
     const e = achaEntrega(num);
     if (e) { el.className = 'eninfo'; el.innerHTML = '<b class="n">' + n3(num) + '</b>' + esc(e.address) + (e.client ? ' · ' + esc(e.client) : ''); }
-    else { el.className = 'eninfo warn'; el.textContent = 'Não achei a entrega ' + n3(num) + ' de hoje neste aparelho. Confira o número (a venda salva assim mesmo).'; }
+    else { el.className = 'eninfo warn'; el.textContent = 'Não achei a entrega ' + n3(num) + (typeof num === 'string' ? '' : ' de hoje') + ' neste aparelho. Confira o número (a venda salva assim mesmo).'; }
   }
 
   function poeCaixa() {
@@ -54,7 +61,7 @@
     const box = D.createElement('div'); box.id = 'enBox'; box.className = 'enbox' + (ent.on ? ' on' : '');
     box.innerHTML = '<label class="enchk"><input type="checkbox" id="enOn"' + (ent.on ? ' checked' : '') + '>🛵 É entrega</label>' +
       '<div class="encampos" id="enCampos"' + (ent.on ? '' : ' hidden') + '>' +
-      '<label>Nº da entrega<input id="enNum" inputmode="numeric" maxlength="6" placeholder="Ex.: 7" autocomplete="off"></label>' +
+      '<label>Nº da entrega<input id="enNum" maxlength="8" placeholder="Ex.: 7 ou A3" autocomplete="off"></label>' +
       '<label id="enTaxaBox">Taxa de entrega (R$)<input id="enTaxa" inputmode="decimal" maxlength="9" placeholder="0,00" autocomplete="off"></label>' +
       '<p class="eninfo enifood" id="enIfood" hidden>No iFood a taxa de entrega é cobrada pela plataforma.</p><p class="eninfo" id="enInfo"></p></div>';
     chips.after(box);

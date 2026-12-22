@@ -24,7 +24,7 @@ button.wvcopy.ok{background:#e3f6e9!important;color:#17663a!important;border-col
     const gr = i => i.tipo === 'granel' || i.tipo === 'kg';
     const nomeItem = i => gr(i) ? itemLinha(i) : i.qtd + 'x ' + i.nome + (itemDesc(i) ? ' (' + itemDesc(i).replace(/\s*·\s*/g, ' ') + ')' : '');
     const L = ['*' + (cfg.nome || 'Mauro Rações') + '*', 'Venda nº ' + pad(s.n)];
-    if (s.entrega) L.push('Entrega nº #' + String(s.entrega).padStart(3, '0'));
+    if (s.entrega) L.push('Entrega nº ' + (W.mauroEntregaNum ? W.mauroEntregaNum(s.entrega) : '#' + s.entrega));
     L.push(dt(s.at).replace(',', ' às'), '', '*ITENS*');
     for (const i of s.itens) { L.push('▪️ ' + nomeItem(i)); L.push('      ' + brl(i.total)); }
     L.push('');
