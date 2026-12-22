@@ -192,6 +192,21 @@
     })(W.renderManage);
     $('managePeriod').onchange = W.renderManage;
   }
+  /* Notinha automática das agendadas (22/12): no computador da impressora (PDV → Configurações → Impressão da notinha →
+     "Este é o computador da impressora", localStorage mauro.impressao modo 'estacao'), a notinha da entrega agendada sai
+     sozinha quando chega o horário marcado (dono escolheu), se ela ainda está nas agendadas (ninguém liberou antes). Antes de imprimir, a entrega é marcada (impAuto) e isso vai pela nuvem: não sai repetida. */
+  const ANTES = 0; // minutos antes do horário marcado
+  const ehEstacao = () => { try { return JSON.parse(localStorage.getItem('mauro.impressao') || '{}').modo === 'estacao'; } catch (e) { return false; } };
+  function imprimeAgendadas() {
+    if (!ehEstacao() || typeof agdMinutes !== 'function') return false;
+    const d = agdSorted(state).find(x => !x.cancelled && !x.impAuto && x.date <= today() && agdMinutes(x) <= ANTES);
+    if (!d) return false;
+    try { save(data => { const x = (data.scheduled || []).find(y => y.id === d.id); if (x) x.impAuto = Date.now(); }); } catch (e) { console.warn(e); return false; }
+    try { printNote(d.id); feedback('Notinha da entrega agendada ' + (d.agdN ? nA(d.agdN) + ' ' : '') + '(' + d.address + ') impressa automaticamente.'); } catch (e) { console.warn(e); }
+    return true;
+  }
+  W.mauroAgendaImprime = imprimeAgendadas;
+  setInterval(() => { if (!D.hidden || ehEstacao()) imprimeAgendadas(); }, 15000);
   /* eslint-enable no-undef */
 
   const atualiza = () => { const mudou = lerVendas(); numerarAgendadas(); preencher(); if (mudou) W.render(); };
