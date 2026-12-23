@@ -98,11 +98,20 @@
   const origPrint = W.print.bind(W);
   const papelLetra = () => { try { return (cfg.papel === '58' ? 'p58' : 'p80') + ' f-' + (['normal', 'negrito', 'forte'].includes(cfg.letra) ? cfg.letra : 'negrito'); } catch { return 'p80 f-negrito'; } };
 
+  /* QR code do Pix (app/pix.js): na notinha ele viaja como texto, em .qrpix, e vira desenho só na hora de imprimir */
+  function sai() {
+    const c = byId('cupom');
+    if (c && W.mauroPixQrPapel) c.querySelectorAll('.qrpix').forEach(e => { const t = e.textContent.trim(); if (/^000201[\x20-\x7e]{20,600}$/.test(t)) try { e.innerHTML = W.mauroPixQrPapel(t, c.classList.contains('p58') ? 41 : 65); } catch (x) { console.warn(x); } });
+    return origPrint();
+  }
+
   /* ---------- aviso do tablet/celular ---------- */
   let aviso, vigia = 0;
   function mostra(estado, titulo, texto, botoes) {
     if (!aviso) { aviso = D.createElement('div'); aviso.id = 'impAviso'; aviso.setAttribute('role', 'status'); D.body.appendChild(aviso); }
     aviso.className = estado; aviso.hidden = false;
+    /* com o QR do Pix aberto o aviso vai para cima, para não cobrir os botões de baixo */
+    const px = byId('pixTela'); aviso.style.inset = px && !px.hidden ? '.5rem auto auto 50%' : '';
     /* a tela "Venda finalizada" é um diálogo modal, que trava o resto da página: o aviso entra nele e sobe para a
        camada do topo (popover), para ficar por cima e os botões funcionarem */
     const pai = D.querySelector('dialog[open]') || D.body;
@@ -120,7 +129,7 @@
 
   async function enviar(html, aqui) {
     const nv = (html.match(/Venda N[ºo°]:?\s*(\d+)/i) || [])[1];
-    const titulo = nv ? 'Venda nº ' + nv : /LISTA DE COMPRAS/.test(html) ? 'Lista de compras' : /TESTE DE IMPRESS/.test(html) ? 'Teste de impressão' : 'Notinha';
+    const titulo = nv ? 'Venda nº ' + nv : /LISTA DE COMPRAS/.test(html) ? 'Lista de compras' : /TESTE DE IMPRESS/.test(html) ? 'Teste de impressão' : /class="qrpix"/.test(html) ? 'QR code do Pix' : 'Notinha';
     const imprimirAqui = ['Imprimir aqui', '', () => { fecha(); aqui(); }];
     if (!logado()) return mostra('erro', 'Entre na Nuvem para mandar ao computador', 'Este aparelho está configurado para imprimir no computador da loja, mas não está na Nuvem (botão Nuvem na barra).', [imprimirAqui, ['Fechar', 'ghost', fecha]]);
     mostra('', '<span class="gira"></span>Mandando para o computador…', esc(titulo), [imprimirAqui]);
@@ -148,8 +157,8 @@
   /* toda impressão do PDV passa por aqui (printSale e Lista de compras chamam window.print) */
   W.print = function () {
     const c = byId('cupom'), html = c ? c.innerHTML.trim() : '';
-    if (ler().modo !== 'enviar' || !html) return origPrint();
-    clearTimeout(vigia); enviar(html, () => { if (c) c.innerHTML = html; origPrint(); });
+    if (ler().modo !== 'enviar' || !html) return sai();
+    clearTimeout(vigia); enviar(html, () => { if (c) c.innerHTML = html; sai(); });
   };
 
   /* ---------- computador da impressora ---------- */
@@ -179,7 +188,7 @@
   async function imprimeJob(j) {
     const c = byId('cupom'); if (!c) return;
     c.innerHTML = limpa(j.html); c.className = papelLetra();
-    try { origPrint(); } catch (e) { console.warn(e); }
+    try { sai(); } catch (e) { console.warn(e); }
     ultimo = new Date().toISOString(); feitas++;
     await new Promise(r => setTimeout(r, 400));
   }

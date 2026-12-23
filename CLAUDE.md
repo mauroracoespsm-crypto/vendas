@@ -39,6 +39,9 @@ app/pix.js            QR do Pix no PDV (injetado pelo app/index.html; pdv.html i
                       Só com o token do Itaú: assistente "Gerar o certificado aqui" (app/itau-cert.js gera par de chaves/CSR no
                       aparelho e abre o e-mail "Credenciais Itaú"; ação 'gerar_cert' da função pix chama sts.itau.com.br
                       /seguranca/v1/certificado/solicitacao e guarda tudo no Vault). Teste: tests/itau_cert_test.py.
+                      "Mostrar QR code" também imprime o QR sozinho (uma vez por venda/código; "Imprimir de novo" na tela; liga/desliga por
+                      aparelho em Dados do Pix, mauro.pixqr.imprime). O código vai como texto em .qrpix no cupom e o impressao.js
+                      desenha na hora de imprimir (serve para a fila). Teste: tests/pix_imprimir_test.py.
 app/impressao.js      Notinha do tablet/celular saindo na impressora do computador (injetado pelo app/index.html). Configurações →
                       "Impressão da notinha" por aparelho (localStorage mauro.impressao: aqui | enviar | estacao). Fila na tabela
                       pdv_impressao (migration 019, login da Nuvem do PDV); o computador "estacao" pega com rpc pdv_impressao_pegar

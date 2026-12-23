@@ -60,6 +60,15 @@
     return '<svg viewBox="0 0 ' + t + ' ' + t + '" shape-rendering="crispEdges" role="img" aria-label="QR code do Pix"><rect width="' + t + '" height="' + t + '" fill="#fff"/><path d="' + d + '" fill="#000"/></svg>';
   }
 
+  /* QR da notinha: cada quadradinho ocupa um número inteiro de pontos da impressora térmica (203 dpi, 8 pontos por mm),
+     para sair nítido. larg = largura útil em mm (41 na de 58 mm, 65 na de 80 mm). */
+  W.mauroPixQrPapel = (txt, larg) => {
+    const q = qrcode(0, 'M'); q.addData(txt); q.make();
+    const n = q.getModuleCount(), k = Math.max(3, Math.min(8, Math.floor(larg * 8 / n))), mm = n * k / 8; let d = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) { let f = c; while (f < n && q.isDark(r, f)) f++; d += 'M' + c + ' ' + r + 'h' + (f - c) + 'v1h-' + (f - c) + 'z'; c = f; }
+    return '<svg viewBox="0 0 ' + n + ' ' + n + '" shape-rendering="crispEdges" style="display:block;margin:0 auto;width:' + mm + 'mm;height:' + mm + 'mm"><path d="' + d + '" fill="#000"/></svg>';
+  };
+
   /* ---------- estilos ---------- */
   const css = D.createElement('style'); css.id = 'mauroPixCss';
   css.textContent = `
@@ -88,11 +97,15 @@
 #pixTela .pxbtns .pxvolta:hover{background:#fff}
 .pxquem .pxk{white-space:nowrap}
 @media (pointer:coarse){.pxf9{display:none}}
-.pxlinks{display:flex;justify-content:center;gap:1.2rem;flex-wrap:wrap}
+.pxlinks{display:flex;justify-content:center;gap:0 1rem;flex-wrap:wrap}
 .pxlinks button{background:none;border:0;color:#172187;text-decoration:underline;font-weight:700;cursor:pointer;font-size:.9rem;min-height:36px}
+.pxlinks .pxprint{display:inline-flex;align-items:center;gap:.35rem}
+.pxprint svg{width:18px;height:18px;flex:none}
 .pxcfg{display:grid;gap:.5rem;text-align:left}
 .pxcfg label{display:grid;gap:.2rem;font-weight:700;font-size:.9rem}
 .pxcfg input{border:1.5px solid #cfd3e3;border-radius:10px;padding:.6rem .7rem;font-size:1rem}
+.pxcfg .pxchk{display:flex;align-items:center;gap:.55rem;min-height:40px;cursor:pointer}
+.pxcfg .pxchk input{width:20px;height:20px;flex:none;margin:0}
 .pxauto{display:flex;gap:.6rem;align-items:flex-start;background:#e9f8f5;border:1px solid #32bcad;border-radius:12px;padding:.55rem .75rem;font-size:.92rem;color:#0b5a51;text-align:left}
 .pxdot{flex:none;width:12px;height:12px;margin-top:.28rem;border-radius:50%;background:#32bcad;box-shadow:0 0 0 0 rgba(50,188,173,.6);animation:pxpulse 1.6s infinite}
 @keyframes pxpulse{70%{box-shadow:0 0 0 10px rgba(50,188,173,0)}100%{box-shadow:0 0 0 0 rgba(50,188,173,0)}}
@@ -127,6 +140,8 @@
 `;
   D.head.appendChild(css);
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>';
+
+  const PRN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v7h-3"/><rect x="7" y="14" width="10" height="7"/></svg>';
 
   /* ---------- quanto vai no Pix ---------- */
   function valorPix() {
@@ -181,6 +196,26 @@
       return j;
     } finally { clearTimeout(tm); }
   }
+  /* notinha com o QR e o valor. O código vai como texto em .qrpix (a fila de impressão só deixa passar texto) e o
+     impressao.js desenha o QR na hora de imprimir, neste aparelho ou no computador da loja. */
+  function imprimir(v, code, c, din) {
+    const cup = byId('cupom'); if (!cup) return;
+    const ate = din && auto && auto.expira ? new Date(auto.expira).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}) : '';
+    let loja = '', cls = 'p80 f-negrito';
+    try { loja = cfg.nome || ''; cls = (cfg.papel === '58' ? 'p58' : 'p80') + ' f-' + (['normal', 'negrito', 'forte'].includes(cfg.letra) ? cfg.letra : 'negrito'); } catch {}
+    cup.innerHTML = '<div style="text-align:center">' + (loja ? '<div><b>' + esc(loja) + '</b></div>' : '') +
+      '<div class="cbig"><b>PAGUE COM PIX</b></div><div style="font-size:1.8em;line-height:1.3"><b>' + BRL(v) + '</b></div></div>' +
+      '<div class="qrpix" style="margin:2mm 0">' + esc(code) + '</div>' +
+      '<div style="text-align:center">Abra o app do banco, escolha Pix e leia o código.<br>Para <b>' + esc(din ? 'MAURO RACOES' : semAcento(c.nome).toUpperCase()) + '</b>' +
+      (din ? '' : '<br>' + esc(chaveTxt(normChave(c.chave)))) + (ate ? '<br><b>Pague até as ' + ate + '</b>' : '') +
+      '<br><small>' + new Date().toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'}) + '</small></div>';
+    cup.className = cls; W.print();
+  }
+  /* sai sozinha ao abrir o QR (pedido do dono, 23/12/2026), uma vez por venda e código: fechar e abrir de novo não gasta
+     papel; se o valor mudar, sai outra. Dá para desligar por aparelho em "Dados do Pix" (mauro.pixqr.imprime = "0"). */
+  const IMP = 'mauro.pixqr.imprime', impAuto = () => localStorage.getItem(IMP) !== '0';
+  let impresso = '';
+  const marca = code => code + '|' + (typeof sales !== 'undefined' ? sales.length : 0);
   let auto = null;   // {ref, valor, txid, emv, expira, paid, e2e, motivo}
   let poll = 0;
   const novaRef = () => 'pdv' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -191,7 +226,7 @@
   }
   let origem = 'venda';
   const volta = () => origem === 'venda' && valorPix() > 0 ? abrir() : fechar();
-  async function abrir() {
+  async function abrir(ev, sozinho = true) {
     const v = valorPix(); if (!(v > 0)) return; origem = 'venda';
     montaTela(); parar();
     if (tela.hidden) ultimoFoco = D.activeElement;
@@ -218,11 +253,11 @@
       }
       if (tela.hidden || auto !== meu) return;
     }
-    desenha(v);
+    desenha(v, sozinho);
   }
   const MOTIVO = {offline:'Sem internet agora', sem_login:'Entre na Nuvem para o Pix confirmar sozinho', desligado:'', sem_acesso:'Esta conta da Nuvem não pode usar o Pix automático',
     rede:'Não deu para falar com o Itaú agora', demora:'O Itaú demorou a responder', itau:'O Itaú não gerou o Pix agora', muitas:'Muitas tentativas seguidas', manual:''};
-  function desenha(v) {
+  function desenha(v, sozinho = true) {
     const c = ler(), div = (D.querySelector('input[name=pay]:checked') || {}).value === 'Dividido';
     const din = auto && auto.txid && !auto.motivo, code = din ? auto.emv : brcode(v, c);
     if (din && auto.paid) return pago(v, div);
@@ -236,10 +271,15 @@
       (din ? '<div class="pxauto"><span class="pxdot"></span><span><b>Confirma sozinho.</b> Assim que o Pix cair no Itaú, esta tela avisa' + (div ? '.' : ' e finaliza a venda.') + '</span></div>'
         : '<div class="pxaviso"><b>Caixa:</b> confira no app do banco se o Pix de ' + BRL(v) + ' caiu antes de finalizar a venda.' + (mot ? '<br><small>' + esc(mot) + ': QR fixo da loja.</small>' : '') + '</div>') +
       '<div class="pxbtns"><button type="button" class="pxvolta">Voltar</button><button type="button" class="pxok">' + (div ? 'Pix recebido' : 'Pix recebido · Finalizar<span class="pxf9"> (F9)</span>') + '</button></div>' +
-      '<div class="pxlinks"><button type="button" class="pxcopia">Copiar Pix copia e cola</button><button type="button" class="pxdados">Dados do Pix</button></div>' +
+      '<div class="pxlinks"><button type="button" class="pxprint">' + PRN + '<span>Imprimir QR code</span></button><button type="button" class="pxcopia">Copiar código Pix</button><button type="button" class="pxdados">Dados do Pix</button></div>' +
       '</div>';
     tela.querySelector('.pxvolta').onclick = fechar;
     tela.querySelector('.pxok').onclick = () => { const a = auto; fechar(); if (!div && typeof W.finishSale === 'function') finaliza(a); };
+    const prn = tela.querySelector('.pxprint'), poePrn = () => { prn.lastChild.textContent = impresso === marca(code) ? 'Imprimir de novo' : 'Imprimir QR code'; };
+    const imp = () => { impresso = marca(code); poePrn(); imprimir(v, code, c, din); };
+    prn.onclick = imp; poePrn();
+    /* espera o QR aparecer na tela: a janela "Imprimir" do navegador trava a página */
+    if (sozinho && impAuto() && impresso !== marca(code)) setTimeout(() => { if (!tela.hidden && prn.isConnected && impresso !== marca(code)) imp(); }, 250);
     tela.querySelector('.pxcopia').onclick = e => copiar(code, e.currentTarget);
     tela.querySelector('.pxdados').onclick = dados;
     setTimeout(() => { const ok = tela.querySelector('.pxok'); if (ok && !tela.hidden) ok.focus(); }, 0);
@@ -254,7 +294,7 @@
         const r = await chamar('pdv_conferir', {txid:meu.txid}, 8000);
         if (auto !== meu || tela.hidden) return;
         if (r.paid) { meu.paid = true; meu.e2e = r.e2e || ''; return pago(v, div); }
-        if (r.status === 'expirada') { auto = null; return abrir(); }
+        if (r.status === 'expirada') { auto = null; return abrir(null, false); }
       } catch (e) { /* sem internet por um instante: tenta de novo */ }
       if (auto === meu && !tela.hidden) confere(v, div);
     }, 3000);
@@ -294,6 +334,7 @@
       '<div class="pxcfg"><label>Chave Pix<input id="pxK" value="' + esc(c.chave) + '" autocomplete="off" placeholder="CNPJ, CPF, e-mail, celular com +55 ou chave aleatória"></label>' +
       '<label>Nome de quem recebe <small style="font-weight:400">(até 25 letras, como no banco)</small><input id="pxN" maxlength="25" value="' + esc(c.nome) + '"></label>' +
       '<label>Cidade <small style="font-weight:400">(até 15 letras)</small><input id="pxC" maxlength="15" value="' + esc(c.cidade) + '"></label>' +
+      '<label class="pxchk"><input type="checkbox" id="pxI"' + (impAuto() ? ' checked' : '') + '><span>Imprimir o QR code sozinho ao mostrar na tela</span></label>' +
       '<div class="pxerr" id="pxE"></div></div>' +
       '<div class="pxaviso" id="pxAutoSt" style="background:#f3f5fb;border-color:#d5d8e6;color:#1b1e2e">Pix automático do Itaú: conferindo…</div>' +
       '<div class="pxbtns"><button type="button" class="pxvolta">Voltar</button><button type="button" class="pxok">Salvar</button></div>' +
@@ -307,7 +348,7 @@
       if (!valida) { byId('pxE').textContent = 'Essa chave não parece válida. Use CNPJ, CPF, e-mail, celular com +55 ou a chave aleatória.'; return byId('pxK').focus(); }
       if (!n) { byId('pxE').textContent = 'Escreva o nome de quem recebe.'; return byId('pxN').focus(); }
       if (!ci) { byId('pxE').textContent = 'Escreva a cidade.'; return byId('pxC').focus(); }
-      localStorage.setItem(KEY, JSON.stringify({chave:k, nome:n.toUpperCase(), cidade:ci.toUpperCase()})); volta();
+      localStorage.setItem(KEY, JSON.stringify({chave:k, nome:n.toUpperCase(), cidade:ci.toUpperCase()})); localStorage.setItem(IMP, byId('pxI').checked ? '1' : '0'); volta();
     };
     setTimeout(() => byId('pxK').focus(), 0);
     const st = byId('pxAutoSt'), poe = h => { if (st && st.isConnected) st.innerHTML = '<b>Pix automático do Itaú:</b> ' + h; };
