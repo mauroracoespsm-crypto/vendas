@@ -19,8 +19,10 @@
   const css = D.createElement('style'); css.id = 'mauroEntVendaCss';
   css.textContent = `.evnum{display:inline-block;background:#172187;color:#fff;border-radius:7px;padding:.02rem .42rem;font-weight:750;font-size:.86em;margin-right:.45rem;letter-spacing:.02em;vertical-align:.05em}
 .row.off .evnum{background:#9aa0b8}.evnum.evagd{background:#fff;color:#172187;border:1.5px solid #172187}
+#agdRows .row.evtarde,#agdRows .row.evlogo{margin:.35rem -.75rem 0;padding:.55rem .75rem;border-top:0;border-radius:.7rem}
 #agdRows .row.evtarde{background:#fdeceb}#agdRows .row.evlogo{background:#fff9dc}#agdRows .badge.evlate{background:#fbd5d5;color:#a1222f}
-@media(min-width:541px){#agdRows .row{grid-template-columns:minmax(0,1fr) 3.4rem 5rem 6rem 24rem}}
+#agdRows .row.evtarde+.row,#agdRows .row.evlogo+.row{border-top:0}
+#agdRows .row .x{flex-wrap:wrap;row-gap:.35rem}#agdRows .row .x .evquebra{flex-basis:100%;height:0}@media(max-width:540px){#agdRows .row .x .evquebra{display:none}}
 .evpdv{display:inline-block;background:#e7f6ec;color:#17663a;border-radius:99px;padding:.05rem .55rem;font-size:.8em;font-weight:650;margin-top:.25rem}
 .evpdv.cx{background:#fdecee;color:#a1222f;text-decoration:line-through}`;
   D.head.appendChild(css);
@@ -118,7 +120,7 @@
           (info ? '<br><small class="muted">' + info + '</small>' : '') + (s ? '<br>' + tagVenda(s) : '') + '</span>' +
           '<span class="t muted">' + dateText(d.date).slice(0, 5) + '<br>' + d.time + '</span><span class="k">' + (d.meters === null ? '—' : km(d.meters)) + '</span>' +
           '<span class="c">' + (fr === null ? '' : '<strong>' + money(fr) + '</strong>') + (aviso ? (fr === null ? '' : '<br>') + aviso : '') + '</span><span class="x">' +
-          button('agdRelease', d.id, 'Liberar agora', 'mini accent') + button('notinha', d.id, 'Notinha', 'mini') + button('edit', d.id, 'Editar', 'mini') + button('agdCancel', d.id, 'Cancelar', 'mini danger') + '</span></div>';
+          button('agdRelease', d.id, 'Liberar agora', 'mini accent') + '<i class="evquebra"></i>' + button('notinha', d.id, 'Notinha', 'mini') + button('edit', d.id, 'Editar', 'mini') + button('agdCancel', d.id, 'Cancelar', 'mini danger') + '</span></div>';
       }).join('');
     } catch (e) { console.warn(e); }
     setTimeout(numerarAgendadas, 0);
