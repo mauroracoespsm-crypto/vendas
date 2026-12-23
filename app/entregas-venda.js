@@ -18,7 +18,9 @@
 
   const css = D.createElement('style'); css.id = 'mauroEntVendaCss';
   css.textContent = `.evnum{display:inline-block;background:#172187;color:#fff;border-radius:7px;padding:.02rem .42rem;font-weight:750;font-size:.86em;margin-right:.45rem;letter-spacing:.02em;vertical-align:.05em}
-.row.off .evnum{background:#9aa0b8}.evnum.evagd{background:#fff;color:#172187;border:1.5px solid #172187}.agd-row .evnum{margin-left:.4rem}
+.row.off .evnum{background:#9aa0b8}.evnum.evagd{background:#fff;color:#172187;border:1.5px solid #172187}
+#agdRows .row.evtarde{background:#fdeceb}#agdRows .row.evlogo{background:#fff9dc}#agdRows .badge.evlate{background:#fbd5d5;color:#a1222f}
+@media(min-width:541px){#agdRows .row{grid-template-columns:minmax(0,1fr) 3.4rem 5rem 6rem 24rem}}
 .evpdv{display:inline-block;background:#e7f6ec;color:#17663a;border-radius:99px;padding:.05rem .55rem;font-size:.8em;font-weight:650;margin-top:.25rem}
 .evpdv.cx{background:#fdecee;color:#a1222f;text-decoration:line-through}`;
   D.head.appendChild(css);
@@ -101,17 +103,23 @@
       });
     } catch (e) { console.warn(e); }
   }
+  /* lista das agendadas no mesmo padrão das linhas do fechamento (23/12, dono: "fora de ordem e padrão"): número e endereço,
+     cliente/motoboy, venda do PDV; hora, km e frete nas mesmas colunas; aviso "Atrasada"/"Em X min" na coluna do frete. */
   if (typeof W.renderScheduled === 'function') W.renderScheduled = (o => function () {
-    const r = o.apply(this, arguments);
+    const r = o.apply(this, arguments); // mantém o cartão, o aviso do topo e os horários
     try {
-      const list = agdSorted(state), rows = D.querySelectorAll('#agdRows .agd-row');
-      list.forEach((d, i) => {
-        const row = rows[i]; if (!row) return;
-        const when = row.querySelector('.when');
-        if (when && d.agdN) when.insertAdjacentHTML('beforebegin', '<b class="evnum" title="Número da entrega agendada (no PDV: A' + d.agdN + ')">' + nA(d.agdN) + '</b>');
-        const s = vendaDe(d), box = row.firstElementChild;
-        if (s && box) box.insertAdjacentHTML('beforeend', '<br>' + tagVenda(s));
-      });
+      const list = agdSorted(state);
+      if (list.length) $('agdRows').innerHTML = rowHead + list.map(d => {
+        const mins = agdMinutes(d), late = mins < 0, soon = !late && mins <= 30, s = vendaDe(d), fr = freight(d);
+        const info = [d.client ? esc(d.client) : '', d.ifood ? 'iFood ID ' + fmtIfood(d.ifood) : '', d.moto ? 'Motoboy: ' + esc(d.moto) : ''].filter(Boolean).join(' · ');
+        const aviso = late ? '<b class="badge evlate">Atrasada</b>' : soon ? '<b class="badge">Em ' + mins + ' min</b>' : '';
+        return '<div class="row evagdrow' + (late ? ' evtarde' : soon ? ' evlogo' : '') + '"><span class="a address">' +
+          (d.agdN ? '<b class="evnum" title="Número da entrega agendada (no PDV: A' + d.agdN + ')">' + nA(d.agdN) + '</b>' : '') + esc(d.address) +
+          (info ? '<br><small class="muted">' + info + '</small>' : '') + (s ? '<br>' + tagVenda(s) : '') + '</span>' +
+          '<span class="t muted">' + dateText(d.date).slice(0, 5) + '<br>' + d.time + '</span><span class="k">' + (d.meters === null ? '—' : km(d.meters)) + '</span>' +
+          '<span class="c">' + (fr === null ? '' : '<strong>' + money(fr) + '</strong>') + (aviso ? (fr === null ? '' : '<br>') + aviso : '') + '</span><span class="x">' +
+          button('agdRelease', d.id, 'Liberar agora', 'mini accent') + button('notinha', d.id, 'Notinha', 'mini') + button('edit', d.id, 'Editar', 'mini') + button('agdCancel', d.id, 'Cancelar', 'mini danger') + '</span></div>';
+      }).join('');
     } catch (e) { console.warn(e); }
     setTimeout(numerarAgendadas, 0);
     return r;
