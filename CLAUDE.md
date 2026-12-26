@@ -50,6 +50,10 @@ app/impressao.js      Notinha do tablet/celular saindo na impressora do computad
 app/whats-venda.js    Notinha da venda do PDV pelo WhatsApp (injetado pelo app/index.html): botão "Mandar no WhatsApp" na
                       "Venda finalizada!" e nos detalhes da venda; mostra a mensagem (itens, total, pagamento) com botão
                       "Copiar mensagem" para colar no WhatsApp (dono pediu sem "Abrir WhatsApp"). Teste: tests/whats_venda_test.py.
+app/entregas.html     Google Maps nas Entregas: sugestão de endereço (Places Autocomplete New) e km (Routes computeRoutes, sem trânsito),
+                      só categoria Essentials. Chave por aparelho em localStorage mauro-entregas-1.0-google (nunca no repo/backup),
+                      restrita ao site; a trava de custo é a cota diária no console do Google. Falhou = OpenRouteService
+                      (findDistance). "Montar rota" segue só no OpenRouteService. Teste: tests/google_maps_test.py.
 online/seed.json/.sql Config padrão + 26 produtos de exemplo (p01–p26), já carregados no banco
 supabase/migrations/  001–006, todas JÁ APLICADAS no projeto
 tests/                Testes Playwright (Python). mock_sb.py simula o Supabase; o supabase-js UMD 2.119.2 é servido
