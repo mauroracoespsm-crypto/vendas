@@ -9,7 +9,8 @@
 :root{--blue:#172187;--yellow:#f1cc31;--paper:#fefcee;--ink:#162042;--muted:#526079;--line:#dce1ec;--green:#14613d;--red:#a42635}
 *{box-sizing:border-box} body{margin:0;background:#f3f5fa;color:var(--ink);font:15px/1.45 system-ui,sans-serif} button,input,select{font:inherit} button,summary{cursor:pointer} button{padding:.65rem .9rem;border:1px solid var(--line);border-radius:.55rem;background:white;color:var(--blue);font-weight:650} button:hover{background:#edf0ff} button.primary{background:var(--blue);color:white;border-color:var(--blue)} button.primary:hover{background:#2433a1} button.accent{background:var(--yellow);border-color:var(--yellow);color:#1b2354} button.danger{color:var(--red)} button:disabled{opacity:.55;cursor:default} :focus-visible{outline:3px solid #5872de;outline-offset:3px}
 header{background:var(--blue);color:white;border-bottom:4px solid var(--yellow)} header .wrap{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;padding-block:1rem} .brand{font-size:1.55rem;font-weight:850;letter-spacing:-.04em}.brand{display:flex;align-items:center;gap:.7rem}.brand .logo{height:56px;width:auto;display:block}.brand small{color:var(--yellow);font-size:.85rem;letter-spacing:0;font-weight:700} nav{display:flex;gap:.3rem} nav button{background:transparent;color:white;border-color:transparent} nav button:hover,nav button[aria-current]{background:#303b9f}
-.wrap{max-width:1440px;margin:auto;padding-inline:clamp(.8rem,3vw,2rem)} main{padding-block:1.5rem 3rem} h1,h2,h3,p{margin:0} h1{font-size:clamp(1.55rem,4vw,2rem)} h2{font-size:1.22rem} h3{font-size:1rem} .muted,small{color:var(--muted)} .top,.actions,.totals{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap} .top,.totals{justify-content:space-between} .card{background:white;border:1px solid var(--line);border-radius:.85rem;padding:clamp(.85rem,2.4vw,1.35rem);margin-top:1rem}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.7rem;margin-top:1rem}.metric{background:white;border:1px solid var(--line);border-top:3px solid var(--yellow);border-radius:.65rem;padding:.7rem 1rem}.metric strong{display:block;font-size:1.35rem;color:var(--blue)} .formrow{display:flex;gap:.7rem;align-items:end;flex-wrap:wrap;margin-top:.65rem}.formrow label{flex:1 1 145px}.formrow label.wide{flex:4 1 260px} label{display:block;font-weight:650} input,select{display:block;width:100%;border:1px solid #aeb8cc;border-radius:.5rem;padding:.65rem .7rem;background:white;color:var(--ink)} input[type=checkbox]{display:inline;width:auto;margin-right:.35rem}.hint{margin-top:.55rem;color:var(--muted)} .notice{background:var(--paper);border:1px solid #ead77a;border-radius:.65rem;padding:.65rem .85rem;margin-top:.75rem}.error{color:var(--red)} #feedback{position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);z-index:30;width:max-content;max-width:min(92vw,560px);padding:.7rem 1rem;border:1px solid #b9dfc9;border-radius:.65rem;background:#e8f6ee;color:var(--green);font-weight:650;box-shadow:0 8px 24px #17218733;cursor:pointer} #feedback:empty{display:none} #feedback.error{background:#fdecee;border-color:#f0b9c0;color:var(--red)} .rows{margin-top:.7rem}.row{display:grid;grid-template-columns:minmax(0,1fr) 3.4rem 5rem 6rem 15rem;gap:.5rem;align-items:center;min-height:3rem;border-top:1px solid var(--line);padding:.35rem 0}.address{overflow-wrap:anywhere}.row span:not(:first-child){text-align:right} .row details{position:relative;text-align:right}.row summary{list-style:none;border:1px solid var(--line);border-radius:.45rem;padding:.2rem .45rem;display:inline-block;font-weight:bold}.row summary::-webkit-details-marker{display:none}.menu{position:absolute;right:0;top:100%;display:grid;gap:.3rem;min-width:155px;padding:.4rem;border:1px solid var(--line);background:white;border-radius:.55rem;z-index:2;box-shadow:0 8px 20px #17218722}.row:last-child .menu{top:auto;bottom:100%}.totals{border-top:1px solid var(--line);margin-top:.65rem;padding-top:.65rem}.empty{color:var(--muted);padding:.65rem 0}.badge{display:inline-block;border-radius:1rem;padding:.15rem .55rem;background:#fff3c7;color:#634600;font-size:.84rem;font-weight:700}.badge.paid{background:#dff4e8;color:var(--green)} .cancelled{color:var(--red)} #suggestions{position:absolute;left:0;right:0;top:calc(100% + 2px);z-index:20;display:grid;background:white;border:1px solid #aeb8cc;border-radius:.55rem;box-shadow:0 10px 24px #17218733;overflow:hidden} #suggestions:empty{display:none} #suggestions button{display:flex;justify-content:space-between;align-items:baseline;gap:.6rem;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;font-weight:500;text-align:left;color:var(--ink)} #suggestions button:first-child{border-top:0} #suggestions b{color:var(--blue)} #suggestions small{white-space:nowrap}.filters{margin-bottom:.7rem}.subsection{margin-top:1rem}.saved-row{padding:.55rem 0;border-top:1px solid var(--line);overflow-wrap:anywhere} dialog{border:1px solid var(--line);border-radius:.85rem;width:min(470px,calc(100% - 2rem));padding:1.25rem;color:var(--ink)} dialog::backdrop{background:#141d4880} dialog .actions{justify-content:flex-end;margin-top:1rem} dialog label{margin-top:.65rem} #backupNotice{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap} #backupNotice button{padding:.3rem .65rem;font-size:.85rem} #receipt{display:none}
+.wrap{max-width:1440px;margin:auto;padding-inline:clamp(.8rem,3vw,2rem)} main{padding-block:1.5rem 3rem} h1,h2,h3,p{margin:0} h1{font-size:clamp(1.55rem,4vw,2rem)} h2{font-size:1.22rem} h3{font-size:1rem} .muted,small{color:var(--muted)} .top,.actions,.totals{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap} .top,.totals{justify-content:space-between} .card{background:white;border:1px solid var(--line);border-radius:.85rem;padding:clamp(.85rem,2.4vw,1.35rem);margin-top:1rem}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.7rem;margin-top:1rem}.metric{background:white;border:1px solid var(--line);border-top:3px solid var(--yellow);border-radius:.65rem;padding:.7rem 1rem}.metric strong{display:block;font-size:1.35rem;color:var(--blue)} .formrow{display:flex;gap:.7rem;align-items:end;flex-wrap:wrap;margin-top:.65rem}.formrow label{flex:1 1 145px}.formrow label.wide{flex:4 1 260px} label{display:block;font-weight:650} input,select{display:block;width:100%;border:1px solid #aeb8cc;border-radius:.5rem;padding:.65rem .7rem;background:white;color:var(--ink)} input[type=checkbox]{display:inline;width:auto;margin-right:.35rem}.hint{margin-top:.55rem;color:var(--muted)} .notice{background:var(--paper);border:1px solid #ead77a;border-radius:.65rem;padding:.65rem .85rem;margin-top:.75rem}.error{color:var(--red)} #feedback{position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);z-index:30;width:max-content;max-width:min(92vw,560px);padding:.7rem 1rem;border:1px solid #b9dfc9;border-radius:.65rem;background:#e8f6ee;color:var(--green);font-weight:650;box-shadow:0 8px 24px #17218733;cursor:pointer} #feedback:empty{display:none} #feedback.error{background:#fdecee;border-color:#f0b9c0;color:var(--red)} .rows{margin-top:.7rem}.row{display:grid;grid-template-columns:minmax(0,1fr) 3.4rem 5rem 6rem 15rem;gap:.5rem;align-items:center;min-height:3rem;border-top:1px solid var(--line);padding:.35rem 0}.address{overflow-wrap:anywhere}.row span:not(:first-child){text-align:right} .row details{position:relative;text-align:right}.row summary{list-style:none;border:1px solid var(--line);border-radius:.45rem;padding:.2rem .45rem;display:inline-block;font-weight:bold}.row summary::-webkit-details-marker{display:none}.menu{position:absolute;right:0;top:100%;display:grid;gap:.3rem;min-width:155px;padding:.4rem;border:1px solid var(--line);background:white;border-radius:.55rem;z-index:2;box-shadow:0 8px 20px #17218722}.row:last-child .menu{top:auto;bottom:100%}.totals{border-top:1px solid var(--line);margin-top:.65rem;padding-top:.65rem}.empty{color:var(--muted);padding:.65rem 0}.badge{display:inline-block;border-radius:1rem;padding:.15rem .55rem;background:#fff3c7;color:#634600;font-size:.84rem;font-weight:700}.badge.paid{background:#dff4e8;color:var(--green)} .cancelled{color:var(--red)} #suggestions{position:absolute;left:0;right:0;top:calc(100% + 2px);z-index:20;display:grid;background:white;border:1px solid #aeb8cc;border-radius:.55rem;box-shadow:0 10px 24px #17218733;overflow:hidden} #suggestions:empty{display:none} #suggestions button{display:flex;justify-content:space-between;align-items:baseline;gap:.6rem;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;font-weight:500;text-align:left;color:var(--ink)} #suggestions button:first-child{border-top:0} #suggestions b{color:var(--blue)} #suggestions small{white-space:nowrap}
+#suggestions .gmaps{padding:.35rem .8rem;border-top:1px solid var(--line);font-size:.78rem;text-align:right;color:var(--muted,#5b6478)}.filters{margin-bottom:.7rem}.subsection{margin-top:1rem}.saved-row{padding:.55rem 0;border-top:1px solid var(--line);overflow-wrap:anywhere} dialog{border:1px solid var(--line);border-radius:.85rem;width:min(470px,calc(100% - 2rem));padding:1.25rem;color:var(--ink)} dialog::backdrop{background:#141d4880} dialog .actions{justify-content:flex-end;margin-top:1rem} dialog label{margin-top:.65rem} #backupNotice{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap} #backupNotice button{padding:.3rem .65rem;font-size:.85rem} #receipt{display:none}
 @media(max-width:540px){nav button{padding:.45rem}.metric strong{font-size:1.1rem}.formrow button{margin-top:.15rem}}
 @media print{@page{size:auto;margin:0} body{background:white;color:black} header,main,dialog{display:none!important} #receipt{display:block;width:100%;max-width:72mm;padding:2mm 5mm 2mm 2mm;margin:0 auto;font:11px/1.3 ui-monospace,Consolas,monospace;color:black} #receipt h1{font-size:16px} .paper-center{text-align:center} .paper-line{display:flex;justify-content:space-between;gap:3mm} .paper-item{border-top:1px dashed #333;padding:2mm 0;break-inside:avoid;overflow-wrap:anywhere}}
 .cols{display:grid;gap:1rem;align-items:start;margin-top:1rem}.cols .card{margin-top:0}.col-list{display:grid;gap:1rem;min-width:0}
@@ -318,6 +319,12 @@ nav .dot[hidden]{display:none}
     </section>
     <section class="card">
       <h2 data-ic="nav">Distância automática</h2>
+      <form id="gmForm">
+        <label class="subsection">Chave do Google Maps<input id="gmKey" type="password" autocomplete="off" spellcheck="false" maxlength="200" placeholder="Cole aqui a chave do Google"></label>
+        <div class="actions subsection"><button class="primary">Salvar</button><button id="gmTest" type="button">Testar chave</button><button id="gmClear" type="button">Remover chave</button></div>
+        <p id="gmStatus" class="hint" role="status"></p>
+      </form>
+      <p class="hint">Com esta chave, o Google Maps sugere o endereço enquanto você digita e calcula os km. Se ele falhar ou o limite do dia acabar, o OpenRouteService (abaixo) assume sozinho. O endereço do cliente é enviado ao Google. A chave fica só neste navegador e não entra no backup: cole em cada aparelho.</p>
       <form id="orsForm">
         <label class="subsection">Chave do OpenRouteService<input id="orsKey" type="password" autocomplete="off" spellcheck="false" maxlength="200" placeholder="Cole aqui a chave gratuita"></label>
         <label class="check subsection"><input id="orsAuto" type="checkbox"> Calcular a distância sozinho ao digitar o endereço</label>
@@ -769,6 +776,7 @@ function renderMotoboys() {
 function renderSettings() {
   renderRules();
   renderOrs();
+  renderGoogle();
   syncPaint();
   renderMotoboys();
   renderDir();
@@ -985,9 +993,11 @@ function renderPreview() {
 }
 function suggestions() {
   const query = normalize($('address').value);
-  $('suggestions').innerHTML = query ? state.addresses.filter(item => normalize(item.address).includes(query)).slice(0, 6)
+  const saved = query ? state.addresses.filter(item => normalize(item.address).includes(query)).slice(0, 6)
     .map(item => button('suggest', item.id, '<span>' + highlight(item.address, query) + '</span>' + (item.meters === null ? '' : '<small>' + km(item.meters) + '</small>'))).join('') : '';
-  for (const option of $('suggestions').children) option.tabIndex = -1;
+  const google = query ? googleRows() : '';
+  $('suggestions').innerHTML = saved + google;
+  for (const option of $('suggestions').querySelectorAll('button')) option.tabIndex = -1;
 }
 function highlight(text, query) {
   const chars = Array.from(text);
@@ -1057,6 +1067,7 @@ $('address').addEventListener('input', () => {
   selectedSuggestion = null;
   bairroOverride = null;
   bairroChoices = null;
+  googleSuggest();
   suggestions();
   renderPreview();
 });
@@ -1089,7 +1100,7 @@ $('distance').addEventListener('input', event => {
 });
 $('suggestions').addEventListener('mousedown', event => event.preventDefault());
 $('suggestions').addEventListener('keydown', event => {
-  const items = [...$('suggestions').children];
+  const items = [...$('suggestions').querySelectorAll('button')];
   const at = items.indexOf(document.activeElement);
   if (event.key === 'ArrowDown' && at < items.length - 1) { event.preventDefault(); items[at + 1].focus(); }
   if (event.key === 'ArrowUp') { event.preventDefault(); (items[at - 1] ?? $('address')).focus(); }
@@ -1802,6 +1813,7 @@ const actions = {
     renderPreview();
     $('distance').focus();
   },
+  suggestGoogle:index => useGooglePlace(googleFound[Number(index)]),
   savedEdit:editSaved,
   savedDelete:id => {
     if (!confirm('Excluir este endereço da lista de sugestões?')) return;
@@ -1869,9 +1881,12 @@ const orsPoint = data => {
   const [lon, lat] = feature?.geometry?.coordinates ?? [];
   return Number.isFinite(lon) && Number.isFinite(lat) ? {lon, lat, label:String(feature.properties?.label ?? '')} : null;
 };
-async function orsOrigin(cfg) {
+function originText() {
   const route = routeSettings();
-  const text = (route.origin + (route.city && !normalize(route.origin).includes(normalize(route.city.split(',')[0])) ? ', ' + route.city : '')).trim();
+  return (route.origin + (route.city && !normalize(route.origin).includes(normalize(route.city.split(',')[0])) ? ', ' + route.city : '')).trim();
+}
+async function orsOrigin(cfg) {
+  const text = originText();
   try {
     const saved = JSON.parse(localStorage.getItem(orsOriginKey));
     if (saved && saved.text === text && Number.isFinite(saved.lon) && Number.isFinite(saved.lat)) return saved;
@@ -1895,18 +1910,189 @@ async function orsDistance(address) {
   if (!Number.isFinite(raw) || raw <= 0 || raw > 900000) throw Error('Não consegui calcular essa rota. Informe a distância.');
   return {meters:Math.max(100, Math.round(raw / 100) * 100), label:place.label};
 }
+/* ===== Google Maps: sugestão de endereço e km =====
+   Só recursos da categoria Essentials (10 mil grátis por mês cada): Autocomplete e Compute Routes sem trânsito.
+   Pedir trânsito, otimização ou outros campos pode mudar a categoria e o preço. As coordenadas do Google não são guardadas. */
+const googleKeyName = key + '-google';
+const googleKeyOk = value => typeof value === 'string' && /^[A-Za-z0-9_.\-]{30,200}$/.test(value);
+const googleRest = {places:0, routes:0};
+let googleFound = [];
+let googleFor = '';
+let googleSeq = 0;
+let googleTimer = null;
+let googleChosen = null;
+function googleKey() {
+  try { const saved = JSON.parse(localStorage.getItem(googleKeyName)); return googleKeyOk(saved?.key) ? saved.key : ''; } catch { return ''; }
+}
+function saveGoogleKey(value) {
+  try {
+    if (value) localStorage.setItem(googleKeyName, JSON.stringify({key:value}));
+    else localStorage.removeItem(googleKeyName);
+  } catch { throw Error('O navegador não conseguiu salvar a chave.'); }
+  googleRest.places = googleRest.routes = 0;
+  googleFound = [];
+  googleFor = '';
+}
+function googleProblem(status, data) {
+  const reason = (data?.error?.details ?? []).map(item => item?.reason).find(Boolean) ?? '';
+  if (status === 429) return 'Limite do Google Maps atingido por hoje.';
+  if (reason === 'API_KEY_INVALID') return 'O Google não reconheceu a chave. Copie e cole de novo.';
+  if (reason === 'API_KEY_HTTP_REFERRER_BLOCKED') return 'A chave não está liberada para este site. Confira o endereço do site nas restrições da chave.';
+  if (reason === 'API_KEY_SERVICE_BLOCKED') return 'A chave não está liberada para este serviço. Marque Places API (New) e Routes API nas restrições da chave.';
+  if (reason === 'SERVICE_DISABLED') return 'Falta ativar Places API (New) e Routes API no Google.';
+  if (reason === 'BILLING_DISABLED') return 'Falta ligar a conta de faturamento no Google.';
+  if (status === 401 || status === 403) return 'O Google recusou a chave. Confira as restrições dela.';
+  return 'O Google Maps não respondeu agora.';
+}
+// Depois de uma falha, deixa o Google descansar um pouco para não atrasar o cadastro a cada endereço.
+async function googleAsk(service, url, mask, body, apiKey = googleKey()) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+  let response, data = null;
+  try {
+    response = await fetch(url, {method:'POST', signal:controller.signal, body:JSON.stringify(body),
+      headers:{'Content-Type':'application/json', 'X-Goog-Api-Key':apiKey, 'X-Goog-FieldMask':mask}});
+    data = await response.json();
+  } catch {
+    if (!response || response.ok) { googleRest[service] = Date.now() + 60000; throw Error('Sem conexão com o Google Maps.'); }
+  } finally { clearTimeout(timer); }
+  if (!response.ok) {
+    // 400 sem ser da chave é só aquele endereço que não deu: o próximo pode tentar.
+    const badKey = JSON.stringify(data?.error?.details ?? '').includes('API_KEY');
+    if (response.status !== 400 || badKey) googleRest[service] = Date.now() + (badKey || [401, 403, 429].includes(response.status) ? 600000 : 60000);
+    throw Error(googleProblem(response.status, data));
+  }
+  return data;
+}
+const googleReady = service => Boolean(googleKey()) && Date.now() >= googleRest[service];
+async function googlePlaces(input, apiKey) {
+  const body = {input, languageCode:'pt-BR', regionCode:'br', includedRegionCodes:['br'], includedPrimaryTypes:['street_address', 'route', 'premise', 'subpremise']};
+  // Loja em Campina Grande: só ruas a até 30 km do centro.
+  if (/^campina grande\b/.test(normalize(routeSettings().city))) body.locationRestriction = {circle:{center:{latitude:-7.2307, longitude:-35.8817}, radius:30000}};
+  const data = await googleAsk('places', 'https://places.googleapis.com/v1/places:autocomplete',
+    'suggestions.placePrediction.placeId,suggestions.placePrediction.text.text,suggestions.placePrediction.types', body, apiKey);
+  return (Array.isArray(data?.suggestions) ? data.suggestions : []).map(item => item?.placePrediction)
+    .filter(item => item?.placeId && item.text?.text).map(item => ({id:item.placeId, text:item.text.text, street:(item.types ?? []).includes('route')}));
+}
+async function googleRoute(destination, apiKey) {
+  const data = await googleAsk('routes', 'https://routes.googleapis.com/directions/v2:computeRoutes', 'routes.distanceMeters,geocodingResults.destination',
+    {origin:{address:originText()}, destination, travelMode:'DRIVE', routingPreference:'TRAFFIC_UNAWARE', languageCode:'pt-BR', regionCode:'br', units:'METRIC'}, apiKey);
+  const raw = data?.routes?.[0]?.distanceMeters;
+  if (!Number.isFinite(raw) || raw <= 0 || raw > 80000) throw Error('O Google Maps não achou esse endereço perto da loja.');
+  return {meters:Math.max(100, Math.round(raw / 100) * 100), types:data.geocodingResults?.destination?.type ?? []};
+}
+async function googleDistance(address) {
+  if (googleChosen?.address === address) return {...await googleRoute({placeId:googleChosen.id}), exact:true};
+  const found = await googleRoute({address:routePlace(address)});
+  const exact = found.types.some(type => ['street_address', 'premise', 'subpremise', 'establishment', 'point_of_interest', 'intersection'].includes(type));
+  // Só bairro ou cidade: o km seria até o centro deles, então não serve.
+  if (!exact && !found.types.includes('route')) throw Error('O Google Maps não achou essa rua.');
+  return {...found, exact};
+}
+function googleSuggest() {
+  clearTimeout(googleTimer);
+  const mine = ++googleSeq;
+  const text = $('address').value.trim();
+  googleChosen = null;
+  if (!googleFor || !normalize(text).startsWith(googleFor)) googleFound = [];
+  if (!googleReady('places') || text.length < 6 || state.addresses.some(item => normalize(item.address) === normalize(text))) { googleFound = []; return; }
+  googleTimer = setTimeout(async () => {
+    let rows = [];
+    try { rows = await googlePlaces(text); } catch {}
+    if (mine !== googleSeq || document.activeElement !== $('address')) return;
+    googleFound = rows.slice(0, 4).map(item => ({...item, address:googleAddress(item, text)}))
+      .filter((item, index, all) => all.findIndex(other => other.address === item.address) === index);
+    googleFor = normalize(text);
+    suggestions();
+  }, 450);
+}
+function googleRows() {
+  const saved = new Set(state.addresses.map(item => normalize(item.address)));
+  const rows = googleFound.map((item, index) => saved.has(normalize(item.address)) ? '' : button('suggestGoogle', String(index), '<span>' + escape(item.address) + '</span>')).join('');
+  return rows && rows + '<div class="gmaps" translate="no">Google Maps</div>';
+}
+// "Rua, nº - Bairro". Quando o Google só conhece a rua, mantém o número que a pessoa digitou.
+function googleAddress(item, typed) {
+  const address = splitIfoodAddress(item.text)?.address ?? item.text.replace(/,\s*brasil$/i, '');
+  if (!item.street) return address;
+  const [street, ...rest] = address.split(' - ');
+  const words = normalize(street).split(/[\s,.]+/);
+  const number = [...typed.matchAll(/(?:,\s*|\s)(\d{1,5}[A-Za-z]?)(?=\s*(?:$|[-–,]))/g)].map(match => match[1]).find(value => !words.includes(value.toLowerCase()));
+  return [number ? street + ', ' + number : street, ...rest].join(' - ');
+}
+function useGooglePlace(item) {
+  if (!item) return;
+  const field = $('address');
+  if (autoValue !== null && $('distance').value === autoValue) $('distance').value = '';
+  if (selectedSuggestion !== null && $('distance').value === selectedSuggestion) $('distance').value = '';
+  field.value = item.address;
+  const comp = splitIfoodAddress(item.text)?.comp;
+  if (comp && !$('fComp').value.trim()) $('fComp').value = comp;
+  // O código do lugar só vale para o endereço completo; se é só a rua, a rota usa o texto com o número.
+  googleChosen = item.street ? null : {address:item.address, id:item.id};
+  clearTimeout(googleTimer); googleSeq++; googleFound = [];
+  autoSeq++; autoValue = null; autoNote('');
+  selectedSuggestion = null; bairroOverride = null; bairroChoices = null;
+  $('suggestions').replaceChildren();
+  renderPreview();
+  const street = item.address.split(' - ')[0];
+  if (item.street && !/,\s*\d+[A-Za-z]?$/.test(street)) {
+    field.focus();
+    field.setSelectionRange(street.length, street.length);
+    feedback('Falta o número da casa. Digite logo depois do nome da rua.');
+    return;
+  }
+  $('distance').focus();
+  autoDistance();
+}
+function renderGoogle() {
+  $('gmKey').value = googleKey();
+  $('gmStatus').textContent = googleKey() ? 'Chave salva. O Google Maps está ligado neste aparelho.' : 'Nenhuma chave do Google neste aparelho. Tudo funciona como antes.';
+}
+function typedGoogleKey() {
+  const value = $('gmKey').value.trim();
+  if (!googleKeyOk(value)) throw Error('A chave parece incompleta. Copie a chave inteira do Google.');
+  return value;
+}
+$('gmForm').onsubmit = event => {
+  event.preventDefault();
+  guarded(() => { saveGoogleKey(typedGoogleKey()); renderGoogle(); feedback('Chave do Google salva.'); });
+};
+$('gmClear').onclick = () => guarded(() => { saveGoogleKey(''); renderGoogle(); feedback('Chave do Google removida.'); });
+$('gmTest').onclick = () => guarded(() => {
+  const value = typedGoogleKey();
+  $('gmStatus').textContent = 'Testando…';
+  Promise.allSettled([googlePlaces(originText().split(',')[0], value), googleRoute({address:'Praça da Bandeira, Centro, Campina Grande, PB'}, value)]).then(([places, routes]) => {
+    if (places.status === 'fulfilled' && routes.status === 'fulfilled') googleRest.places = googleRest.routes = 0;
+    $('gmStatus').textContent = 'Sugestão de endereço: ' + (places.status === 'fulfilled' ? 'funcionou.' : places.reason.message) +
+      ' Cálculo dos km: ' + (routes.status === 'fulfilled' ? 'funcionou.' : routes.reason.message);
+  });
+});
+// Google primeiro; se ele falhar, o OpenRouteService assume.
+async function findDistance(address) {
+  let failure = null;
+  if (googleReady('routes')) {
+    try { return {...await googleDistance(address), google:true}; } catch (error) { failure = Error(error.message + ' Informe a distância.'); }
+  }
+  if (!orsConfig().key) throw failure ?? Error('O Google Maps está indisponível agora. Informe a distância.');
+  try { return {...await orsDistance(address), reserve:Boolean(googleKey())}; } catch (error) { throw failure ?? error; }
+}
 let autoSeq = 0;
+let autoPending = null;
 let autoTimer = null;
 let autoValue = null;
 function autoNote(html) { const box = $('autoHint'); box.hidden = !html; box.innerHTML = html ?? ''; }
 function wantAuto() {
   const address = $('address').value.trim();
-  return orsConfig().auto && orsConfig().key && address.length >= 8 && /\d|s\/?n\b/i.test(address) && !$('distance').value.trim();
+  const cfg = orsConfig();
+  const on = cfg.key ? cfg.auto : Boolean(googleKey());
+  return on && address.length >= 8 && (/\d|s\/?n\b/i.test(address) || googleChosen?.address === address) && !$('distance').value.trim();
 }
 async function autoDistance() {
   clearTimeout(autoTimer);
   if (!wantAuto()) return;
   const address = $('address').value.trim();
+  if (autoPending?.address === address && autoPending.seq === autoSeq) return;
   const saved = state.addresses.find(item => normalize(item.address) === normalize(address) && item.meters !== null);
   if (saved) {
     $('distance').value = kmInput(saved.meters);
@@ -1916,22 +2102,28 @@ async function autoDistance() {
     return;
   }
   const mine = ++autoSeq;
+  autoPending = {address, seq:mine};
   autoNote('Calculando a distância…');
   try {
-    const result = await orsDistance(address);
+    const result = await findDistance(address);
     if (mine !== autoSeq || $('address').value.trim() !== address || $('distance').value.trim()) return;
     $('distance').value = kmInput(result.meters);
     autoValue = $('distance').value;
     renderPreview();
-    autoNote('Calculada pela rota de carro: <strong>' + km(result.meters) + '</strong>. Achei “' + escape(result.label) + '”. Confira o endereço e corrija o número se precisar.');
+    autoNote(result.google ?
+      'Calculada pela rota de carro do Google Maps: <strong>' + km(result.meters) + '</strong>. ' + (result.exact ? '' : 'O Google achou a rua, mas não o número exato. ') + 'Confira e corrija o número se precisar.' :
+      'Calculada pela rota de carro' + (result.reserve ? ' (serviço reserva)' : '') + ': <strong>' + km(result.meters) + '</strong>. Achei “' + escape(result.label) + '”. Confira o endereço e corrija o número se precisar.');
   } catch (error) {
     if (mine !== autoSeq) return;
     autoNote(escape(error.message) + ' ' + button('autoCalc', '', 'Tentar de novo', 'mini'));
+  } finally {
+    if (autoPending?.seq === mine) autoPending = null;
   }
 }
 function scheduleAuto() {
   clearTimeout(autoTimer);
-  if (wantAuto()) autoTimer = setTimeout(autoDistance, 1300);
+  // Com as sugestões do Google na tela, espera mais: a pessoa costuma escolher uma (sair do campo calcula na hora).
+  if (wantAuto()) autoTimer = setTimeout(autoDistance, googleReady('places') ? 3000 : 1300);
 }
 $('address').addEventListener('input', () => {
   autoSeq++;
